@@ -37,11 +37,12 @@ def pacientes():
     if not rows:
         rows = '<tr><td colspan="6" class="empty"><a href="' + url_for('pacientes.nuevo_paciente') + '">Crear primer paciente</a></td></tr>'
 
-    html = '<div class="header-bar"><h1>Pacientes</h1><div class="flex">'
-    html += '<form method="GET" class="flex" style="margin:0"><input type="text" name="q" value="' + html.escape(q) + '" placeholder="Buscar..." style="width:200px;margin:0"><button class="btn btn-sm">Buscar</button></form>'
-    html += '<a href="' + url_for('pacientes.nuevo_paciente') + '" class="btn btn-primary">Nuevo</a></div></div>'
-    html += '<div class="card"><table><thead><tr><th>Nombre</th><th>Edad</th><th>Sexo</th><th>Diagnostico</th><th>Heridas</th><th></th></tr></thead><tbody>' + rows + '</tbody></table></div>'
-    return render_content(html)
+    from html import escape as h_escape
+    html_out = '<div class="header-bar"><h1>Pacientes</h1><div class="flex">'
+    html_out += '<form method="GET" class="flex" style="margin:0"><input type="text" name="q" value="' + h_escape(q) + '" placeholder="Buscar..." style="width:200px;margin:0"><button class="btn btn-sm">Buscar</button></form>'
+    html_out += '<a href="' + url_for('pacientes.nuevo_paciente') + '" class="btn btn-primary">Nuevo</a></div></div>'
+    html_out += '<div class="card"><table><thead><tr><th>Nombre</th><th>Edad</th><th>Sexo</th><th>Diagnostico</th><th>Heridas</th><th></th></tr></thead><tbody>' + rows + '</tbody></table></div>'
+    return render_content(html_out)
 
 
 @pacientes_bp.route("/nuevo-paciente", methods=["GET", "POST"])

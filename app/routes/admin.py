@@ -278,6 +278,7 @@ def admin_cie10():
     for c in codes:
         rows += '<tr><td>' + c.codigo + '</td><td>' + c.descripcion[:100] + '</td><td>' + str(c.categoria or '') + '</td></tr>'
     if not rows: rows = '<tr><td colspan="3" class="empty">Sin resultados</td></tr>'
-    html = '<div class="header-bar"><h1>CIE-10</h1><form method="GET" class="flex"><input type="text" name="q" value="' + html.escape(q) + '" placeholder="Buscar..." style="width:250px"><button class="btn btn-sm">Buscar</button></form></div>'
-    html += '<div class="card"><p>' + str(len(codes)) + ' codigos</p><table><thead><tr><th>Codigo</th><th>Descripcion</th><th>Categoria</th></tr></thead><tbody>' + rows + '</tbody></table></div>'
-    return render_content(html)
+    from html import escape as h_escape
+    html_out = '<div class="header-bar"><h1>CIE-10</h1><form method="GET" class="flex"><input type="text" name="q" value="' + h_escape(q) + '" placeholder="Buscar..." style="width:250px"><button class="btn btn-sm">Buscar</button></form></div>'
+    html_out += '<div class="card"><p>' + str(len(codes)) + ' codigos</p><table><thead><tr><th>Codigo</th><th>Descripcion</th><th>Categoria</th></tr></thead><tbody>' + rows + '</tbody></table></div>'
+    return render_content(html_out)
