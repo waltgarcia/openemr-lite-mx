@@ -1,0 +1,36 @@
+{% extends "base.html" %}
+{% block title %}Pacientes - OpenEMR Lite{% endblock %}
+{% block content %}
+<div class="header-bar">
+<h1>Pacientes</h1>
+<div class="flex">
+<form method="GET" class="flex" style="margin:0">
+<input type="text" name="q" value="{{ q }}" placeholder="Buscar..." style="width:200px;margin:0">
+<button class="btn btn-sm">Buscar</button>
+</form>
+<a href="{{ url_for('pacientes.nuevo_paciente') }}" class="btn btn-primary">Nuevo</a>
+</div>
+</div>
+<div class="card">
+<table>
+<thead><tr><th>Nombre</th><th>Edad</th><th>Sexo</th><th>Diagnostico</th><th>Heridas</th><th></th></tr></thead>
+<tbody>
+{% for p in pacientes %}
+<tr>
+<td><a href="{{ url_for('pacientes.ver_paciente', id=p.id) }}">{{ p.nombre }} {{ p.apellidos or '' }}</a></td>
+<td>{{ p.edad }}</td>
+<td>{{ p.sexo or '-' }}</td>
+<td>{{ (p.diagnosticos or '')[:40] }}</td>
+<td>{{ p.wounds|selectattr('activa')|list|length }}</td>
+<td class="flex">
+<a href="{{ url_for('pacientes.ver_paciente', id=p.id) }}" class="btn btn-primary btn-sm">Ver</a>
+<a href="{{ url_for('prescriptions.paciente_pdf', id=p.id) }}" class="btn btn-pdf btn-sm">PDF</a>
+</td>
+</tr>
+{% else %}
+<tr><td colspan="6" class="empty"><a href="{{ url_for('pacientes.nuevo_paciente') }}">Crear primer paciente</a></td></tr>
+{% endfor %}
+</tbody>
+</table>
+</div>
+{% endblock %}

@@ -1,0 +1,53 @@
+/* OpenEMR Lite - Main Stylesheet */
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:system-ui,-apple-system,sans-serif;background:#f0f2f5;color:#222;min-height:100vh}
+.sidebar{position:fixed;left:0;top:0;bottom:0;width:220px;background:#1a1a2e;color:white;padding:1rem;overflow-y:auto;z-index:100}
+.sidebar h2{font-size:1rem;padding:0.5rem 0;border-bottom:1px solid #333;margin-bottom:0.5rem}
+.sidebar a{display:block;color:#a0d2ff;text-decoration:none;padding:0.4rem 0.6rem;border-radius:6px;font-size:0.8rem;margin:1px 0}
+.sidebar a:hover{background:#2d2d5e;color:#fff}
+.sidebar .section{font-size:0.7rem;color:#666;text-transform:uppercase;padding:0.5rem 0.6rem 0.2rem}
+.sidebar .user-info{margin-top:auto;padding-top:1rem;border-top:1px solid #333;font-size:0.75rem;color:#888}
+.main{margin-left:220px;padding:1.5rem;max-width:1400px}
+.header-bar{background:white;padding:1rem 1.5rem;border-radius:10px;box-shadow:0 1px 3px rgba(0,0,0,.08);margin-bottom:1.5rem;display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:0.5rem}
+.header-bar h1{font-size:1.2rem;color:#1a1a2e}
+.header-bar .sub{font-size:0.8rem;color:#888}
+.card{background:white;border-radius:10px;box-shadow:0 1px 3px rgba(0,0,0,.08);padding:1.5rem;margin-bottom:1rem}
+.card h2{font-size:1rem;color:#1a1a2e;margin-bottom:0.8rem;padding-bottom:0.4rem;border-bottom:1px solid #eee}
+table{width:100%;border-collapse:collapse}
+th,td{text-align:left;padding:0.5rem 0.7rem;border-bottom:1px solid #eee;font-size:0.82rem}
+th{background:#f8f9fa;font-weight:600;color:#555;font-size:0.72rem;text-transform:uppercase}
+tr:hover{background:#f0f4ff}
+.btn{display:inline-block;padding:0.4rem 0.8rem;border-radius:6px;text-decoration:none;font-size:0.78rem;cursor:pointer;border:none;font-weight:500;transition:.2s}
+.btn-primary{background:#1a1a2e;color:white}.btn-primary:hover{background:#2d2d5e}
+.btn-sm{padding:0.25rem 0.5rem;font-size:0.7rem}
+.btn-danger{background:#dc3545;color:white}
+.btn-pdf{background:#e74c3c;color:white}
+.btn-obsidian{background:#6c31b3;color:white}
+.btn-success{background:#28a745;color:white}
+.btn-warning{background:#ffc107;color:#333}
+.btn-info{background:#17a2b8;color:white}
+.btn-outline{background:transparent;border:1px solid #ccc;color:#555}
+.flex{display:flex;gap:0.5rem;align-items:center;flex-wrap:wrap}
+.grid-2{display:grid;grid-template-columns:1fr 1fr;gap:1rem}
+.grid-3{display:grid;grid-template-columns:1fr 1fr 1fr;gap:1rem}
+.grid-4{display:grid;grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:1rem}
+.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:1rem;margin-bottom:1rem}
+.stat-card{background:white;border-radius:10px;padding:1.2rem;text-align:center;box-shadow:0 1px 3px rgba(0,0,0,.08)}
+.stat-card .num{font-size:1.6rem;font-weight:700;color:#1a1a2e}
+.stat-card .label{font-size:0.7rem;color:#888;margin-top:0.2rem;text-transform:uppercase}
+.stat-card.blue .num{color:#1565c0}.stat-card.green .num{color:#2e7d32}.stat-card.red .num{color:#c62828}.stat-card.orange .num{color:#e65100}
+label{display:block;font-size:0.78rem;color:#555;margin-bottom:0.2rem;font-weight:500}
+input,select,textarea{width:100%;padding:0.45rem;border:1px solid #ddd;border-radius:6px;font-size:0.82rem;margin-bottom:0.7rem;font-family:inherit}
+textarea{min-height:70px;font-family:monospace}
+.empty{text-align:center;color:#999;padding:2rem}
+.badge{display:inline-block;padding:0.15rem 0.4rem;border-radius:10px;font-size:0.65rem;font-weight:600}
+.badge-active{background:#e8f5e9;color:#2e7d32}.badge-inactive{background:#fce4ec;color:#c62828}
+.badge-pending{background:#fff3e0;color:#e65100}.badge-info{background:#e3f2fd;color:#1565c0}
+.flash{padding:0.7rem;border-radius:6px;margin-bottom:0.8rem;font-size:0.82rem}
+.flash-success{background:#e8f5e9;color:#2e7d32;border:1px solid #a5d6a7}
+.flash-error{background:#fce4ec;color:#c62828;border:1px solid #ef9a9a}
+.login-page{display:flex;justify-content:center;align-items:center;min-height:100vh;background:linear-gradient(135deg,#1a1a2e,#16213e)}
+.login-box{background:white;border-radius:12px;padding:2rem;width:360px;box-shadow:0 10px 40px rgba(0,0,0,.3)}
+.login-box h1{text-align:center;margin-bottom:0.5rem;color:#1a1a2e;font-size:1.3rem}
+.login-box .sub{text-align:center;color:#888;font-size:0.78rem;margin-bottom:1.2rem}
+@media(max-width:768px){.sidebar{width:100%;height:auto;position:relative}.main{margin-left:0;padding:0.8rem}.grid-2,.grid-3,.grid-4{grid-template-columns:1fr}}

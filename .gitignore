@@ -1,0 +1,14 @@
+__pycache__/
+*.py[cod]
+instance/
+*.db
+# Telemetria opt-in (local, no subir)
+instance/analytics-optin*
+instance/installation-id*
+.env
+venv/
+.venv/
+*.egg-info/
+dist/
+build/
+.DS_Store

@@ -1,0 +1,7 @@
+include app/templates/*
+include app/static/css/*
+include app/static/js/*
+include README.md
+include LICENSE
+include requirements.txt
+recursive-include docs *

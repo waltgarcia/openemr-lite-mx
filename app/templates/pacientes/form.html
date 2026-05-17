@@ -1,0 +1,27 @@
+{% extends "base.html" %}
+{% block title %}{% if paciente %}Editar{% else %}Nuevo{% endif %} Paciente - OpenEMR Lite{% endblock %}
+{% block content %}
+<div class="header-bar">
+<h1>{% if paciente %}Editar{% else %}Nuevo{% endif %} Paciente</h1>
+</div>
+<div class="card">
+<form method="POST">
+<div class="grid-2">
+<div><label>Nombre *</label><input name="nombre" required value="{{ paciente.nombre if paciente else '' }}"></div>
+<div><label>Apellidos</label><input name="apellidos" value="{{ paciente.apellidos if paciente else '' }}"></div>
+<div><label>Fecha Nac</label><input type="date" name="fecha_nacimiento" value="{{ paciente.fecha_nacimiento.strftime('%Y-%m-%d') if paciente and paciente.fecha_nacimiento else '' }}"></div>
+<div><label>Sexo</label><select name="sexo"><option value="">-</option><option {{ 'selected' if paciente and paciente.sexo == 'Masculino' }}>Masculino</option><option {{ 'selected' if paciente and paciente.sexo == 'Femenino' }}>Femenino</option></select></div>
+<div><label>Telefono</label><input name="telefono" value="{{ paciente.telefono if paciente else '' }}"></div>
+<div><label>Email</label><input type="email" name="email" value="{{ paciente.email if paciente else '' }}"></div>
+</div>
+<div><label>Direccion</label><textarea name="direccion" style="min-height:50px">{{ paciente.direccion if paciente else '' }}</textarea></div>
+<div><label>Diagnosticos</label><textarea name="diagnosticos">{{ paciente.diagnosticos if paciente else '' }}</textarea></div>
+<div><label>Antecedentes</label><textarea name="antecedentes">{{ paciente.antecedentes if paciente else '' }}</textarea></div>
+<div><label>Alergias</label><textarea name="alergias">{{ paciente.alergias if paciente else '' }}</textarea></div>
+<div class="flex actions">
+<button class="btn btn-primary">{% if paciente %}Actualizar{% else %}Guardar{% endif %}</button>
+<a href="{{ url_for('pacientes.pacientes') }}" class="btn btn-outline">Cancelar</a>
+</div>
+</form>
+</div>
+{% endblock %}

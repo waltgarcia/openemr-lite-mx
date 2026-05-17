@@ -1,0 +1,56 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="X-Content-Type-Options" content="nosniff">
+<title>{% block title %}OpenEMR Lite{% endblock %}</title>
+<link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+{% block extra_head %}{% endblock %}
+</head>
+<body>
+{% if current_user.is_authenticated %}
+<div class="sidebar">
+<h2>EMR Lite</h2>
+<div class="section">Principal</div>
+<a href="{{ url_for('dashboard.dashboard') }}">Dashboard</a>
+<a href="{{ url_for('pacientes.pacientes') }}">Pacientes</a>
+<a href="{{ url_for('appointments.citas') }}">Calendario</a>
+<a href="{{ url_for('appointments.citas_hoy') }}">Citas Hoy</a>
+<a href="{{ url_for('appointments.citas_recordatorios') }}">Recordatorios</a>
+<div class="section">Clinico</div>
+<a href="{{ url_for('prescriptions.recetas') }}">Recetas</a>
+<a href="{{ url_for('lab.laboratorio') }}">Laboratorio</a>
+<a href="{{ url_for('vaccines.vacunas') }}">Vacunas</a>
+<a href="{{ url_for('imaging.todos_imagenes') }}">Imagenes</a>
+<a href="{{ url_for('bariatria.bariatria') }}">Bariatria GLP-1</a>
+<div class="section">Admin</div>
+<a href="{{ url_for('pharmacy.farmacia') }}">Farmacia</a>
+<a href="{{ url_for('invoices.facturacion') }}">Facturacion</a>
+<a href="{{ url_for('reportes.reportes') }}">Reportes</a>
+<div class="section">Normatividad</div>
+<a href="{{ url_for('norma.norma_resumen') }}">NOM-004</a>
+{% if current_user.has_permission('all') %}
+<div class="section">Sistema</div>
+<a href="{{ url_for('admin.admin_usuarios') }}">Usuarios</a>
+<a href="{{ url_for('admin.admin_cie10') }}">CIE-10</a>
+<a href="{{ url_for('admin.admin_analytics') }}">Telemetria</a>
+{% endif %}
+<div class="user-info">{{ current_user.nombre }}{% if current_user.role %} ({{ current_user.role.name }}){% endif %}<br>
+<a href="{{ url_for('auth.logout') }}" style="color:#888;font-size:0.7rem;">Cerrar sesion</a></div>
+</div>
+<div class="main">
+{% with messages = get_flashed_messages(with_categories=true) %}
+{% if messages %}
+{% for category, message in messages %}
+<div class="flash flash-{{ category }}">{{ message }}</div>
+{% endfor %}
+{% endif %}
+{% endwith %}
+{% block content %}{{ content | safe }}{% endblock %}
+</div>
+{% else %}
+{% block login_content %}{{ content | safe }}{% endblock %}
+{% endif %}
+</body>
+</html>

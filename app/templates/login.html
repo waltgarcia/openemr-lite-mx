@@ -1,0 +1,22 @@
+{% extends "base.html" %}
+{% block title %}OpenEMR Lite - Login{% endblock %}
+{% block login_content %}
+<div class="login-page">
+<div class="login-box">
+<h1>OpenEMR Lite</h1>
+<div class="sub">Sistema de Expediente Clinico v2.0</div>
+{% if error %}
+<div class="flash flash-error">{{ error }}</div>
+{% endif %}
+<form method="POST">
+<input type="hidden" name="_csrf_token" value="{{ _csrf_token }}">
+<label>Usuario</label>
+<input type="text" name="username" required autofocus>
+<label>Contraseña</label>
+<input type="password" name="password" required>
+<button type="submit" class="btn btn-primary" style="width:100%">Entrar</button>
+</form>
+<div style="text-align:center;margin-top:0.8rem;font-size:0.7rem;color:#999;">admin/admin123 . doctor/doctor123</div>
+</div>
+</div>
+{% endblock %}

@@ -1,0 +1,160 @@
+{% extends "base.html" %}
+{% block title %}{{ p.nombre }} {{ p.apellidos or '' }} - OpenEMR Lite{% endblock %}
+{% block content %}
+<div class="header-bar">
+<div>
+<h1>{{ p.nombre }} {{ p.apellidos or '' }}</h1>
+<div class="sub">{{ p.edad }} años - {{ p.sexo or '-' }} - {{ p.telefono or '-' }}</div>
+</div>
+<div class="flex">
+{% set has_hc = clinical_history is not none %}
+<a href="{{ url_for('clinical_history.hc_new_fn', pid=p.id) }}" class="btn {% if has_hc %}btn-warning{% else %}" style="background:#1a237e;color:white{% endif %}">📋 Historia Clinica</a>
+<a href="{{ url_for('clinical_notes.nueva_nota', id=p.id) }}" class="btn btn-info">Nota SOAP</a>
+<a href="{{ url_for('wounds.nueva_herida', id=p.id) }}" class="btn" style="background:#e65100;color:white">Herida</a>
+<a href="{{ url_for('prescriptions.nueva_receta') }}" class="btn" style="background:#1565c0;color:white">Receta</a>
+<a href="{{ url_for('lab.nuevo_lab') }}" class="btn" style="background:#6a1b9a;color:white">Lab</a>
+<a href="{{ url_for('vaccines.nueva_vacuna') }}" class="btn" style="background:#00838f;color:white">Vacuna</a>
+<a href="{{ url_for('invoices.nueva_factura') }}" class="btn" style="background:#2e7d32;color:white">Factura</a>
+<a href="{{ url_for('prescriptions.paciente_pdf', id=p.id) }}" class="btn btn-pdf">PDF</a>
+</div>
+</div>
+
+<div class="card">
+<h2>Notas Clínicas (NOM-004)</h2>
+<div class="flex" style="gap:0.3rem;flex-wrap:wrap">
+<a href="{{ url_for('clinical_notes.nota_urgencias', id=p.id) }}" class="btn btn-sm" style="background:#d32f2f;color:white">Urgencias</a>
+<a href="{{ url_for('clinical_notes.nota_evolucion', id=p.id) }}" class="btn btn-sm" style="background:#1976d2;color:white">Evolucion</a>
+<a href="{{ url_for('clinical_notes.nota_referencia', id=p.id) }}" class="btn btn-sm" style="background:#f57c00;color:white">Referencia</a>
+<a href="{{ url_for('clinical_notes.nota_interconsulta', id=p.id) }}" class="btn btn-sm" style="background:#388e3c;color:white">Interconsulta</a>
+<a href="{{ url_for('clinical_notes.nota_preoperatoria', id=p.id) }}" class="btn btn-sm" style="background:#7b1fa2;color:white">Pre-Op</a>
+<a href="{{ url_for('clinical_notes.nota_preanestesica', id=p.id) }}" class="btn btn-sm" style="background:#0097a7;color:white">Pre-Anestesica</a>
+<a href="{{ url_for('clinical_notes.nota_postoperatoria', id=p.id) }}" class="btn btn-sm" style="background:#c2185b;color:white">Post-Op</a>
+<a href="{{ url_for('clinical_notes.nota_postanestesica', id=p.id) }}" class="btn btn-sm" style="background:#455a64;color:white">Post-Anestesica</a>
+<a href="{{ url_for('clinical_notes.nota_egreso', id=p.id) }}" class="btn btn-sm" style="background:#00838f;color:white">Egreso</a>
+</div>
+</div>
+
+<div class="card">
+<h2>Documentos</h2>
+<div class="flex" style="gap:0.3rem;flex-wrap:wrap">
+<a href="{{ url_for('consents.consentimiento', id=p.id) }}" class="btn btn-sm" style="background:#1565c0;color:white">Consentimiento</a>
+<a href="{{ url_for('consents.lista_consentimientos', id=p.id) }}" class="btn btn-sm btn-outline">Ver Consentimientos</a>
+<a href="{{ url_for('nursing.nota_enfermeria', id=p.id) }}" class="btn btn-sm" style="background:#2e7d32;color:white">Enfermeria</a>
+<a href="{{ url_for('lab_pdf.lab_pdf_upload', id=p.id) }}" class="btn btn-sm" style="background:#6a1b9a;color:white">📄 Lab PDF</a>
+<a href="{{ url_for('imaging.imagenes_lista', id=p.id) }}" class="btn btn-sm" style="background:#37474f;color:white">📷 Imagen</a>
+</div>
+</div>
+
+<div class="grid-2">
+<div class="card"><h2>Informacion</h2>
+<p><strong>Dx:</strong> {{ p.diagnosticos or '-' }}</p>
+<p><strong>Antecedentes:</strong> {{ p.antecedentes or '-' }}</p>
+<p><strong>Alergias:</strong> {{ p.alergias or '-' }}</p>
+</div>
+<div class="card"><h2>Heridas activas</h2>
+{% for w in p.wounds if w.activa %}
+<div style="border:1px solid #eee;border-radius:8px;padding:0.8rem;margin-bottom:0.5rem">
+<strong>{{ w.tipo }}</strong> - {{ w.localizacion }}
+<span style="color:#888;font-size:0.8rem">[{{ w.tamano or '-' }}]</span>
+<br><a href="{{ url_for('wounds.ver_herida', id=w.id) }}" class="btn btn-sm btn-outline">Ver evolucion</a>
+</div>
+{% else %}
+<div class="empty">Sin heridas activas</div>
+{% endfor %}
+</div>
+</div>
+
+<div class="card"><h2>Medicamentos</h2>
+<table>
+<thead><tr><th>Medicamento</th><th>Dosis</th><th>Frecuencia</th><th>Via</th></tr></thead>
+<tbody>
+{% for m in p.medications if m.activo %}
+<tr><td>{{ m.nombre }}</td><td>{{ m.dosis or '-' }}</td><td>{{ m.frecuencia or '-' }}</td><td>{{ m.via or '-' }}</td></tr>
+{% else %}
+<tr><td colspan="4" class="empty">Sin medicamentos</td></tr>
+{% endfor %}
+</tbody>
+</table>
+</div>
+
+<div class="card"><h2>Notas Clínicas</h2>
+<table>
+<thead><tr><th>Fecha</th><th>Tipo</th><th>Subjetivo</th><th>CIE-10</th><th></th></tr></thead>
+<tbody>
+{% for n in notas %}
+{% set ntype = n.nota_type or n.tipo or 'consulta' %}
+{% set nlabels = {'urgencias':'Urgencias','evolucion':'Evolucion','referencia':'Referencia','interconsulta':'Interconsulta','preoperatoria':'Pre-Op','preanestesica':'Pre-Anestesica','postoperatoria':'Post-Op','postanestesica':'Post-Anestesica','egreso':'Egreso','consulta':'SOAP','seguimiento':'Seguimiento','procedimiento':'Procedimiento'} %}
+<tr>
+<td>{{ n.created_at.strftime('%d/%m/%Y') }}</td>
+<td>{{ nlabels.get(ntype, ntype) }}</td>
+<td>{{ (n.subjetivo or '')[:60] if n.subjetivo else '-' }}</td>
+<td>{{ n.cie10_codes or '-' }}</td>
+<td><a href="{{ url_for('clinical_notes.ver_nota_nom004', nid=n.id) }}" class="btn btn-sm btn-outline">Ver</a></td>
+</tr>
+{% else %}
+<tr><td colspan="5" class="empty">Sin notas</td></tr>
+{% endfor %}
+</tbody>
+</table>
+</div>
+
+{% set ntype_colors = {'urgencias':'#d32f2f','evolucion':'#1976d2','referencia':'#f57c00','interconsulta':'#388e3c','preoperatoria':'#7b1fa2','preanestesica':'#0097a7','postoperatoria':'#c2185b','postanestesica':'#455a64','egreso':'#00838f'} %}
+{% set nom_types = {'urgencias':'Urgencias','evolucion':'Evolucion','referencia':'Referencia','interconsulta':'Interconsulta','preoperatoria':'Pre-Op','preanestesica':'Pre-Anestesica','postoperatoria':'Post-Op','postanestesica':'Post-Anestesica','egreso':'Egreso'} %}
+{% for nt, label in nom_types.items() %}
+{% set nlist = nom_groups.get(nt, []) %}
+{% if nlist %}
+<div class="card">
+<h2><span style="background:{{ ntype_colors[nt] }};color:white;padding:0.1rem 0.5rem;border-radius:4px;font-size:0.7rem">{{ label }}</span> <span style="font-weight:normal;font-size:0.8rem;color:#888">({{ nlist|length }})</span></h2>
+<table>
+<thead><tr><th>Fecha</th><th>Doctor</th><th>Resumen</th><th></th></tr></thead>
+<tbody>
+{% for n in nlist %}
+{% set summary = n.subjetivo or n.motivo_ingreso or n.motivo_interconsulta or n.dx_quirurgico or n.evaluacion_via_aerea or n.procedimiento_realizado or n.resumen_clinico or n.resumen_egreso or '-' %}
+<tr>
+<td>{{ n.created_at.strftime('%d/%m/%Y') }}</td>
+<td>{{ n.doctor or '-' }}</td>
+<td>{{ summary[:60] }}</td>
+<td><a href="{{ url_for('clinical_notes.ver_nota_nom004', nid=n.id) }}" class="btn btn-sm btn-outline">Ver</a></td>
+</tr>
+{% endfor %}
+</tbody>
+</table>
+</div>
+{% endif %}
+{% endfor %}
+
+<div class="card"><h2>Consentimientos Informados</h2>
+<table>
+<thead><tr><th>Procedimiento</th><th>Fecha Firma</th><th>Estado</th><th></th></tr></thead>
+<tbody>
+{% for c in p.consents %}
+<tr>
+<td>{{ c.tipo_procedimiento }}</td>
+<td>{{ c.fecha_firma or '-' }}</td>
+<td>{{ 'Firmado' if c.firmado else 'Pendiente' }}</td>
+<td><a href="{{ url_for('consents.ver_consentimiento_detalle', cid=c.id) }}" class="btn btn-sm btn-outline">Ver</a></td>
+</tr>
+{% else %}
+<tr><td colspan="4" class="empty">Sin consentimientos</td></tr>
+{% endfor %}
+</tbody>
+</table>
+</div>
+
+<div class="card"><h2>Notas de Enfermería</h2>
+<table>
+<thead><tr><th>Fecha</th><th>Enfermero</th><th>Observaciones</th></tr></thead>
+<tbody>
+{% for n in p.nursing_notes %}
+<tr>
+<td>{{ n.fecha }}</td>
+<td>{{ n.enfermero or '-' }}</td>
+<td>{{ (n.observaciones or '')[:50] }}</td>
+</tr>
+{% else %}
+<tr><td colspan="3" class="empty">Sin notas de enfermeria</td></tr>
+{% endfor %}
+</tbody>
+</table>
+</div>
+{% endblock %}
