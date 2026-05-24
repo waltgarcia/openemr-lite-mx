@@ -25,11 +25,11 @@ def todos_imagenes():
             rows += '<td><span class="badge badge-info">' + str(e.tipo_estudio or "") + "</span></td>"
             rows += "<td>" + str(e.region or "") + "</td>"
             rows += '<td><a href="' + url_for('imaging.imagen_ver', eid=e.id) + '" class="btn btn-sm btn-outline">Ver</a></td></tr>'
-        blocks += '<div class="card"><h2>📷 ' + p.nombre + " " + str(p.apellidos or "") + " (" + str(len(estudios)) + ")</h2>"
+        blocks += '<div class="card"><h2>' + p.nombre + " " + str(p.apellidos or "") + " (" + str(len(estudios)) + ")</h2>"
         blocks += "<table><thead><tr><th>Fecha</th><th>Tipo</th><th>Region</th><th></th></tr></thead><tbody>" + rows + "</tbody></table></div>"
     if not blocks:
         blocks = '<div class="card"><p class="empty">Sin estudios de imagen registrados</p></div>'
-    html = '<div class="header-bar"><h1>📷 Todos los Estudios de Imagen</h1></div>' + blocks
+    html = '<div class="header-bar"><h1>Todos los Estudios de Imagen</h1></div>' + blocks
     return render_content(html, "Imagenes")
 
 
@@ -47,7 +47,7 @@ def imagenes_lista(id):
         rows += '<td><a href="' + url_for('imaging.imagen_ver', eid=e.id) + '" class="btn btn-sm btn-outline">Ver</a></td></tr>'
     if not rows:
         rows = '<tr><td colspan="5" class="empty">Sin estudios de imagen</td></tr>'
-    html = '<div class="header-bar"><h1>📷 Estudios de Imagen</h1><div class="sub">' + p.nombre + ' ' + str(p.apellidos or '') + '</div>'
+    html = '<div class="header-bar"><h1>Estudios de Imagen</h1><div class="sub">' + p.nombre + ' ' + str(p.apellidos or '') + '</div>'
     html += '<a href="' + url_for('imaging.imagen_nuevo', id=id) + '" class="btn btn-primary">+ Nuevo</a></div>'
     html += '<div class="card"><table><thead><tr><th>Fecha</th><th>Tipo</th><th>Region</th><th>Conclusion</th><th></th></tr></thead><tbody>' + rows + '</tbody></table></div>'
     html += '<a href="/paciente/' + str(id) + '" class="btn btn-outline">← Paciente</a>'

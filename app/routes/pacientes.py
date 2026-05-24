@@ -174,8 +174,8 @@ def ver_paciente(id):
 
     html = '<div class="header-bar"><div><h1>' + str(p.nombre) + ' ' + str(p.apellidos or '') + '</h1>'
     html += '<div class="sub">' + str(p.edad) + ' años - ' + str(p.sexo or '-') + ' - ' + str(p.telefono or '-') + '</div></div>'
-    hc_btn = '/ver" class="btn btn-warning">📋 Ver HC' if hc else '" class="btn" style="background:#1a237e;color:white">📋 Historia Clinica'
-    html += '<div class="flex"><a href="' + url_for('clinical_history.hc_new_fn', pid=p.id) + '' + hc_btn + '</a>'
+    hc_btn = '/ver" class="btn btn-warning">Ver HC' if hc else '" class="btn" style="background:#1a237e;color:white">Historia Clinica'
+    html += '<div class="flex"><a href="' + url_for('clinical_history.hc_new', pid=p.id) + '' + hc_btn + '</a>'
     html += '<a href="' + url_for('clinical_notes.nueva_nota', id=p.id) + '" class="btn btn-info">Nota SOAP</a>'
     html += '<a href="' + url_for('wounds.nueva_herida', id=p.id) + '" class="btn" style="background:#e65100;color:white">Herida</a>'
     html += '<a href="' + url_for('prescriptions.nueva_receta') + '" class="btn" style="background:#1565c0;color:white">Receta</a>'
@@ -201,8 +201,8 @@ def ver_paciente(id):
     html += '<a href="' + url_for('consents.consentimiento', id=p.id) + '" class="btn btn-sm" style="background:#1565c0;color:white">Consentimiento</a>'
     html += '<a href="' + url_for('consents.lista_consentimientos', id=p.id) + '" class="btn btn-sm btn-outline">Ver Consentimientos</a>'
     html += '<a href="' + url_for('nursing.nota_enfermeria', id=p.id) + '" class="btn btn-sm" style="background:#2e7d32;color:white">Enfermeria</a>'
-    html += '<a href="' + url_for('lab_pdf.lab_pdf_upload', id=p.id) + '" class="btn btn-sm" style="background:#6a1b9a;color:white">📄 Lab PDF</a>'
-    html += '<a href="' + url_for('imaging.imagenes_lista', id=p.id) + '" class="btn btn-sm" style="background:#37474f;color:white">📷 Imagen</a></div></div>'
+    html += '<a href="' + url_for('lab_pdf.lab_pdf_upload', id=p.id) + '" class="btn btn-sm" style="background:#6a1b9a;color:white">Lab PDF</a>'
+    html += '<a href="' + url_for('imaging.imagenes_lista', id=p.id) + '" class="btn btn-sm" style="background:#37474f;color:white">Imagen</a></div></div>'
 
     html += '<div class="grid-2"><div class="card"><h2>Informacion</h2>'
     html += '<p><strong>Dx:</strong> ' + str(p.diagnosticos or '-') + '</p>'

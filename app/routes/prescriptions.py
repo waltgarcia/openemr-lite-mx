@@ -23,7 +23,7 @@ def recetas():
         rows += '<tr><td>' + str(r.folio) + '</td><td>' + r.created_at.strftime('%d/%m/%Y') + '</td>'
         rows += '<td><a href="/paciente/' + str(r.patient.id) + '">' + r.patient.nombre + ' ' + str(r.patient.apellidos or '') + '</a></td>'
         rows += '<td>' + str(len(r.items)) + ' items</td><td>' + vigente + '</td>'
-        rows += '<td><a href="' + url_for('prescriptions.receta_pdf', id=r.id) + '" class="btn btn-pdf btn-sm" title="PDF con QR">📄</a>'
+        rows += '<td><a href="' + url_for('prescriptions.receta_pdf', id=r.id) + '" class="btn btn-pdf btn-sm" title="PDF con QR"></a>'
         rows += '<a href="' + url_for('prescriptions.receta_whatsapp', id=r.id) + '" class="btn btn-success btn-sm" title="Enviar por WhatsApp">📱</a>'
         rows += '<a href="/validar/' + str(r.folio or r.id) + '" class="btn btn-info btn-sm" target="_blank" title="Validar receta">✓</a></td></tr>'
     if not rows:
@@ -80,7 +80,7 @@ def nueva_receta():
     html = '<div class="header-bar"><h1>Nueva Receta Electrónica</h1><div class="sub">Con QR de validacion</div></div><div class="card"><form method="POST"><div class="grid-2">'
     html += '<div><label>Paciente</label><select name="patient_id" required>' + opts + '</select></div>'
     html += '<div><label>Valida hasta</label><input type="date" name="valida_hasta" value="' + tom + '"></div></div>'
-    html += '<div class="card" style="background:#e8f5e9;margin-bottom:1rem"><h2>📋 Buscar medicamento</h2><p style="font-size:0.8rem;color:#555">Selecciona de la lista o escribe manualmente</p></div>'
+    html += '<div class="card" style="background:#e8f5e9;margin-bottom:1rem"><h2>Buscar medicamento</h2><p style="font-size:0.8rem;color:#555">Selecciona de la lista o escribe manualmente</p></div>'
     for i in range(8):
         html += '<div class="grid-2" style="border:1px solid #e0e0e0;border-radius:8px;padding:1rem;margin-bottom:0.5rem;background:#fafafa">'
         html += '<div><label>Medicamento ' + str(i + 1) + '</label>'
@@ -92,7 +92,7 @@ def nueva_receta():
         html += '<div><label>Indicaciones</label><input name="ind_' + str(i) + '" placeholder="Ej: Despues de alimentos"></div></div>'
     html += '<datalist id="med-list">' + med_opts + '</datalist>'
     html += '<div><label>Notas adicionales</label><textarea name="notas" rows="2"></textarea></div>'
-    html += '<div class="flex"><button class="btn btn-primary">💊 Generar Receta con QR</button><a href="' + url_for('prescriptions.recetas') + '" class="btn btn-outline">Cancelar</a></div></form></div>'
+    html += '<div class="flex"><button class="btn btn-primary">Generar Receta con QR</button><a href="' + url_for('prescriptions.recetas') + '" class="btn btn-outline">Cancelar</a></div></form></div>'
     return render_content(html)
 
 

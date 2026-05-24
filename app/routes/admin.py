@@ -30,7 +30,7 @@ def admin_usuarios():
             if u.cedula_verificada:
                 badge = '<span class="badge badge-active" title="Verificada SEP: ' + str(u.titulo_profesional or '') + '">✓</span>'
             else:
-                badge = '<span class="badge badge-pending">⚠</span>'
+                badge = '<span class="badge badge-pending">Pendiente</span>'
         rows += '<tr>'
         rows += '<td>' + str(u.username) + '</td>'
         rows += '<td>' + str(u.nombre or '') + '</td>'
@@ -105,7 +105,7 @@ document.getElementById('cedula_input').addEventListener('input', function() {
                 if (d.valida) {
                     status.innerHTML = '<span style="color:#2e7d32">✓ ' + d.titulo + ' - ' + d.institucion + '</span>';
                 } else {
-                    status.innerHTML = '<span style="color:#c62828">⚠ ' + (d.error || 'No encontrada') + '</span>';
+                    status.innerHTML = '<span style="color:#c62828">' + (d.error || 'No encontrada') + '</span>';
                 }
             })
             .catch(function() { status.innerHTML = '<span style="color:#888">No se pudo verificar automáticamente</span>'; });
@@ -125,7 +125,7 @@ def admin_verificar_cedula(user_id):
     if u.cedula_verificada and u.titulo_profesional:
         html = '<div class="header-bar"><h1>Cédula: ' + str(u.nombre or u.username) + '</h1>'
         html += '<a href="/admin/usuarios" class="btn btn-outline">← Usuarios</a></div>'
-        html += '<div class="card"><h2>✅ Cédula Verificada</h2>'
+        html += '<div class="card"><h2>Cedula Verificada</h2>'
         html += '<p><strong>Número:</strong> ' + str(u.cedula) + '</p>'
         html += '<p><strong>Título:</strong> ' + str(u.titulo_profesional) + '</p>'
         html += '<p><strong>Institución:</strong> ' + str(u.institucion_cedula or '—') + '</p>'
@@ -150,7 +150,7 @@ def admin_verificar_cedula(user_id):
     else:
         # No se pudo verificar automáticamente
         msg = resultado.get("error", "No se pudo verificar la cédula")
-        html += '<div class="flash flash-error">⚠ ' + msg + '</div>'
+        html += '<div class="flash flash-error">' + msg + '</div>'
         html += '<p style="margin-top:0.5rem">Opciones:</p>'
         html += '<ul style="margin-left:1.5rem;line-height:1.8">'
         html += '<li><a href="' + enlace_verificacion_sep(u.cedula) + '" target="_blank" class="btn btn-sm btn-outline" rel="noopener">🔍 Verificar en portal SEP</a> (abre nueva ventana)</li>'

@@ -1,22 +1,23 @@
 {% extends "base.html" %}
-{% block title %}OpenEMR Lite - Login{% endblock %}
+{% block title %}OpenEMR Lite &mdash; Acceso{% endblock %}
 {% block login_content %}
 <div class="login-page">
 <div class="login-box">
 <h1>OpenEMR Lite</h1>
-<div class="sub">Sistema de Expediente Clinico v2.0</div>
+<div class="sub">Sistema de Expediente Clinico</div>
+<div class="login-badge">NOM-004-SSA3-2012 &middot; CIE-10 &middot; v2.0</div>
 {% if error %}
 <div class="flash flash-error">{{ error }}</div>
 {% endif %}
 <form method="POST">
 <input type="hidden" name="_csrf_token" value="{{ _csrf_token }}">
 <label>Usuario</label>
-<input type="text" name="username" required autofocus>
-<label>Contraseña</label>
-<input type="password" name="password" required>
-<button type="submit" class="btn btn-primary" style="width:100%">Entrar</button>
+<input type="text" name="username" required autofocus placeholder="admin">
+<label>Contrase&ntilde;a</label>
+<input type="password" name="password" required placeholder="&bull;&bull;&bull;&bull;&bull;&bull;&bull;&bull;">
+<button type="submit" class="btn btn-primary">Iniciar sesi&oacute;n</button>
 </form>
-<div style="text-align:center;margin-top:0.8rem;font-size:0.7rem;color:#999;">admin/admin123 . doctor/doctor123</div>
+<div class="login-hint">Usuarios de prueba: <strong>admin</strong> / <strong>doctor</strong></div>
 </div>
 </div>
 {% endblock %}

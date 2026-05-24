@@ -102,7 +102,7 @@ def citas():
     html += '<a href="/citas/ics" class="btn btn-outline">Exportar todo (.ics)</a></div></div>'
     html += stats + '<div class="card">' + nav + grid + '</div>'
     html += '<div class="card"><h2>Proximas Citas</h2><table><thead><tr><th>Fecha</th><th>Paciente</th><th>Tipo</th><th>Lugar</th><th></th></tr></thead><tbody>' + prox_rows + '</tbody></table></div>'
-    html += '<div class="card" style="background:#fff3e0"><h2>📢 Recordatorios</h2>'
+    html += '<div class="card" style="background:#fff3e0"><h2>Recordatorios</h2>'
     html += '<p style="font-size:0.82rem;color:#555">Puedes exportar citas individuales a Google Calendar haciendo clic en <strong>G</strong> en cada cita del calendario, o descargar el archivo .ics completo.</p></div>'
     return render_content(html, 'Citas - Calendario')
 
@@ -241,7 +241,7 @@ def citas_recordatorios():
         not_rows = '<tr><td colspan="4" class="empty">Ninguna notificada aun</td></tr>'
     html = '<div class="header-bar"><h1>Recordatorios de Citas</h1><div class="sub">Proximas 24h - llama o envia mensaje</div><a href="/citas" class="btn btn-outline">← Calendario</a></div>'
     html += '<div class="card" style="background:#fff8e1"><h2>📞 Citas en las proximas 24h</h2><table><thead><tr><th>Fecha</th><th>Paciente</th><th>Tipo</th><th>Telefono</th><th>Falta</th><th></th></tr></thead><tbody>' + rows + '</tbody></table></div>'
-    html += '<div class="card"><h2>✅ Ya notificadas</h2><table><thead><tr><th>Fecha</th><th>Paciente</th><th>Tipo</th><th>Telefono</th></tr></thead><tbody>' + not_rows + '</tbody></table></div>'
+    html += '<div class="card"><h2>Ya notificadas</h2><table><thead><tr><th>Fecha</th><th>Paciente</th><th>Tipo</th><th>Telefono</th></tr></thead><tbody>' + not_rows + '</tbody></table></div>'
     return render_content(html, 'Recordatorios')
 
 

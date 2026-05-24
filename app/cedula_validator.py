@@ -204,7 +204,7 @@ def html_resultado_validacion(resultado: dict, nombre_usuario: str = "") -> str:
 
     if resultado["valida"] and resultado["datos"]:
         d = resultado["datos"]
-        html += '<div style="color:#2e7d32;font-weight:600;margin-bottom:0.5rem">✅ Cédula Verificada</div>'
+        html += '<div style="color:#2e7d32;font-weight:600;margin-bottom:0.5rem">Cedula Verificada</div>'
         html += f'<p><strong>Titular:</strong> {d["nombre_completo"]}</p>'
         html += f'<p><strong>Título:</strong> {d["titulo"]}</p>'
         html += f'<p><strong>Institución:</strong> {d["institucion"]}</p>'
@@ -215,7 +215,7 @@ def html_resultado_validacion(resultado: dict, nombre_usuario: str = "") -> str:
         html += f'<p style="font-size:0.75rem;color:#888">Verificada contra SEP ({resultado.get("modo", "solr")})</p>'
 
     elif nombre_usuario:
-        html += '<div style="color:#e65100;font-weight:600;margin-bottom:0.5rem">⚠ Cédula no verificada</div>'
+        html += '<div style="color:#e65100;font-weight:600;margin-bottom:0.5rem">Cedula no verificada</div>'
         html += f'<p><strong>Usuario:</strong> {nombre_usuario}</p>'
         if resultado.get("error"):
             html += f'<p style="color:#666">{resultado["error"]}</p>'

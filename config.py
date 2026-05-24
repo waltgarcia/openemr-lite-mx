@@ -8,7 +8,7 @@ INSTANCE_DIR = BASE_DIR / "instance"
 
 class Config:
     """Configuración base"""
-    SECRET_KEY = os.environ.get('SECRET_KEY', 'openemr-lite-secret-2026')
+    SECRET_KEY = os.environ.get('SECRET_KEY', 'cambiar-por-valor-seguro-en-produccion')
     SQLALCHEMY_TRACK_MODIFICATIONS = False
     OBSIDIAN_VAULT = os.environ.get('OBSIDIAN_VAULT',
                                      str(Path.home() / 'Documents' / 'misdocs'))

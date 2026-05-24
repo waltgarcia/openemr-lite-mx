@@ -70,7 +70,7 @@ Inspirado en OpenEMR pero simplificado: sin Docker, sin servidores web dedicados
 
 ```bash
 # Clonar el repositorio
-git clone https://github.com/[usuario]/openemr-lite-mx.git
+git clone https://github.com/waltgarcia/openemr-lite-mx.git
 cd openemr-lite-mx
 
 # Crear y activar entorno virtual (recomendado)
@@ -80,6 +80,10 @@ source venv/bin/activate  # Linux/macOS
 
 # Instalar dependencias
 pip install -r requirements.txt
+
+# (Opcional) Configurar variables de entorno
+cp .env.example .env
+# Edita .env con tu SECRET_KEY propia
 
 # Iniciar el sistema
 python run.py
@@ -130,9 +134,11 @@ http://[IP-TAILSCALE]:5051
 
 ## Contribucion y contacto
 
-Si encuentras errores, tienes sugerencias o te gustaria contribuir al proyecto, escribe a:
+Para reportar errores, sugerencias o contribuciones:
 
-walter.garciaortiz@gmail.com
+- Abre un issue en el repositorio: https://github.com/waltgarcia/openemr-lite-mx/issues
+- Envia un Pull Request con tus mejoras
+- O escribe a: walter.garciaortiz@gmail.com
 
 ## Licencia
 

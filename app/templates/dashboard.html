@@ -1,56 +1,84 @@
 {% extends "base.html" %}
-{% block title %}Dashboard - OpenEMR Lite{% endblock %}
+{% block title %}Dashboard &mdash; OpenEMR Lite{% endblock %}
 {% block content %}
 <div class="header-bar">
-<div><h1>Dashboard</h1><div class="sub">{{ now }}</div></div>
+<div>
+  <h1>Dashboard</h1>
+  <div class="sub">{{ now }}</div>
+</div>
 <div class="flex">
-<a href="{{ url_for('pacientes.nuevo_paciente') }}" class="btn btn-primary">Nuevo Paciente</a>
-<a href="{{ url_for('appointments.nueva_cita') }}" class="btn btn-success">Nueva Cita</a>
+  <a href="{{ url_for('pacientes.nuevo_paciente') }}" class="btn btn-primary">Nuevo Paciente</a>
+  <a href="{{ url_for('appointments.nueva_cita') }}" class="btn btn-success">Nueva Cita</a>
 </div>
 </div>
+
 <div class="stats">
-<div class="stat-card blue"><div class="num">{{ stats.total_pacientes }}</div><div class="label">Pacientes</div></div>
-<div class="stat-card orange"><div class="num">{{ stats.heridas_activas }}</div><div class="label">Heridas activas</div></div>
-<div class="stat-card green"><div class="num">{{ stats.citas_hoy }}</div><div class="label">Citas hoy</div></div>
-<div class="stat-card red"><div class="num">{{ stats.facturas_pendientes }}</div><div class="label">Facturas pendientes</div></div>
+  <div class="stat-card blue">
+    <div class="num">{{ stats.total_pacientes }}</div>
+    <div class="label">Pacientes</div>
+  </div>
+  <div class="stat-card orange">
+    <div class="num">{{ stats.heridas_activas }}</div>
+    <div class="label">Heridas activas</div>
+  </div>
+  <div class="stat-card green">
+    <div class="num">{{ stats.citas_hoy }}</div>
+    <div class="label">Citas hoy</div>
+  </div>
+  <div class="stat-card red">
+    <div class="num">{{ stats.facturas_pendientes }}</div>
+    <div class="label">Facturas pendientes</div>
+  </div>
 </div>
+
 {% if stats.recordatorios_pendientes > 0 %}
-<div class="card" style="background:#fff3e0">
-<h2>📢 Recordatorios pendientes</h2>
-<p>Tienes <strong>{{ stats.recordatorios_pendientes }} citas</strong> en las próximas 4h por notificar.
-<a href="{{ url_for('appointments.citas_recordatorios') }}" class="btn btn-sm btn-warning">Ver recordatorios</a></p>
+<div class="card" style="background:#fff8e1;border-left:4px solid var(--warning)">
+  <h2>Recordatorios pendientes</h2>
+  <p style="font-size:0.85rem">
+    {{ stats.recordatorios_pendientes }} citas en las pr&oacute;ximas 4 horas por notificar.
+  </p>
+  <a href="{{ url_for('appointments.citas_recordatorios') }}" class="btn btn-warning btn-sm" style="margin-top:0.5rem">Ver recordatorios</a>
 </div>
 {% endif %}
+
 {% if not analytics_enabled %}
-<div class="card" style="background:#e8f4fd;border:1px solid #b8d4f0">
-<h2>Ayuda a mejorar el proyecto</h2>
-<p style="font-size:0.85rem;margin-bottom:0.5rem">
-OpenEMR Lite MX se construye con base en la experiencia de sus usuarios.
-Si activas la telemetria anonima, nos ayudas a entender que funciones son
-mas utiles y a priorizar mejoras. Ningun dato de pacientes se comparte.
-</p>
-<a href="{{ analytics_url }}" class="btn btn-sm btn-info">Configurar telemetria</a>
+<div class="card" style="background:linear-gradient(135deg,#eef2f7,#e3e8f0);border-left:4px solid var(--primary-light)">
+  <h2>Ayuda a mejorar OpenEMR Lite</h2>
+  <p style="font-size:0.85rem;color:var(--text-secondary)">
+    Activar telemetr&iacute;a an&oacute;nima para ayudarnos a identificar las funciones m&aacute;s utilizadas.
+    <strong>Ning&uacute;n dato de pacientes se comparte.</strong>
+  </p>
+  <a href="{{ analytics_url }}" class="btn btn-outline btn-sm" style="margin-top:0.5rem">Configurar telemetr&iacute;a</a>
 </div>
 {% endif %}
+
 <div class="card">
-<h2>Proximas citas</h2>
-{% if prox_citas %}
-<table>
-<thead><tr><th>Fecha</th><th>Paciente</th><th>Tipo</th><th>Lugar</th><th>Estado</th></tr></thead>
-<tbody>
-{% for c in prox_citas %}
-<tr>
-<td>{{ c.fecha.strftime('%d/%m %H:%M') }}</td>
-<td><a href="{{ url_for('pacientes.ver_paciente', id=c.patient.id) }}">{{ c.patient.nombre }} {{ c.patient.apellidos or '' }}</a></td>
-<td>{{ c.tipo or '-' }}</td>
-<td>{{ c.lugar or '-' }}</td>
-<td>{{ 'Pendiente' if not c.completed else 'Completada' }}</td>
-</tr>
-{% endfor %}
-</tbody>
-</table>
-{% else %}
-<p class="empty">Sin citas próximas</p>
-{% endif %}
+  <h2>Pr&oacute;ximas citas</h2>
+  {% if prox_citas %}
+  <table>
+  <thead>
+    <tr><th>Fecha</th><th>Paciente</th><th>Tipo</th><th>Lugar</th><th>Estado</th></tr>
+  </thead>
+  <tbody>
+  {% for c in prox_citas %}
+  <tr>
+    <td><strong>{{ c.fecha.strftime('%d/%m %H:%M') }}</strong></td>
+    <td><a href="{{ url_for('pacientes.ver_paciente', id=c.patient.id) }}" style="color:var(--primary-light);text-decoration:none;font-weight:500">{{ c.patient.nombre }} {{ c.patient.apellidos or '' }}</a></td>
+    <td>{{ c.tipo or '&mdash;' }}</td>
+    <td>{{ c.lugar or '&mdash;' }}</td>
+    <td>
+      {% if c.completed %}
+      <span class="badge badge-active">Completada</span>
+      {% else %}
+      <span class="badge badge-pending">Pendiente</span>
+      {% endif %}
+    </td>
+  </tr>
+  {% endfor %}
+  </tbody>
+  </table>
+  {% else %}
+  <p class="empty">Sin citas pr&oacute;ximas</p>
+  {% endif %}
 </div>
 {% endblock %}

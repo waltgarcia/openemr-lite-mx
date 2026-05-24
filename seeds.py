@@ -38,16 +38,16 @@ def seed_admin():
         return
     admin_role = Role.query.filter_by(name='admin').first()
     admin = User(username='admin', nombre='Administrador', cedula='ADM-001', role=admin_role)
-    admin.set_password('admin123')
+    admin.set_password('admin123')  # Cambiar en produccion
     db.session.add(admin)
 
     doc_role = Role.query.filter_by(name='doctor').first()
-    doctor = User(username='doctor', nombre='Dr. Walter García', cedula='DOC-001', role=doc_role)
-    doctor.set_password('doctor123')
+    doctor = User(username='doctor', nombre='Dr. Demo', cedula='DOC-001', role=doc_role)
+    doctor.set_password('doctor123')  # Cambiar en produccion
     db.session.add(doctor)
 
     db.session.commit()
-    print("✅ Users seeded: admin/admin123, doctor/doctor123")
+    print("✅ Users seeded (ver README para credenciales por defecto)")
 
 
 def seed_cie10():

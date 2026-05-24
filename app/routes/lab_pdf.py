@@ -73,7 +73,7 @@ def lab_pdf_upload(id):
     if not rows:
         rows = '<tr><td colspan="4" class="empty">Sin PDFs subidos</td></tr>'
 
-    html = '<div class="header-bar"><h1>📄 Escanear Resultados PDF</h1><div class="sub">' + p.nombre + ' ' + str(p.apellidos or '') + '</div></div>'
+    html = '<div class="header-bar"><h1>Escanear Resultados PDF</h1><div class="sub">' + p.nombre + ' ' + str(p.apellidos or '') + '</div></div>'
     html += '<div class="card"><form method="POST" enctype="multipart/form-data">'
     html += '<label>Selecciona el PDF con resultados de laboratorio</label>'
     html += '<input type="file" name="pdf_file" accept=".pdf" required>'

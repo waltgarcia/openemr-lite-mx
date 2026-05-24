@@ -8,7 +8,7 @@
 </div>
 <div class="flex">
 {% set has_hc = clinical_history is not none %}
-<a href="{{ url_for('clinical_history.hc_new_fn', pid=p.id) }}" class="btn {% if has_hc %}btn-warning{% else %}" style="background:#1a237e;color:white{% endif %}">📋 Historia Clinica</a>
+<a href="{{ url_for('clinical_history.hc_new_fn', pid=p.id) }}" class="btn {% if has_hc %}btn-warning{% else %}" style="background:#1a237e;color:white{% endif %}">Historia Clinica</a>
 <a href="{{ url_for('clinical_notes.nueva_nota', id=p.id) }}" class="btn btn-info">Nota SOAP</a>
 <a href="{{ url_for('wounds.nueva_herida', id=p.id) }}" class="btn" style="background:#e65100;color:white">Herida</a>
 <a href="{{ url_for('prescriptions.nueva_receta') }}" class="btn" style="background:#1565c0;color:white">Receta</a>
@@ -40,8 +40,8 @@
 <a href="{{ url_for('consents.consentimiento', id=p.id) }}" class="btn btn-sm" style="background:#1565c0;color:white">Consentimiento</a>
 <a href="{{ url_for('consents.lista_consentimientos', id=p.id) }}" class="btn btn-sm btn-outline">Ver Consentimientos</a>
 <a href="{{ url_for('nursing.nota_enfermeria', id=p.id) }}" class="btn btn-sm" style="background:#2e7d32;color:white">Enfermeria</a>
-<a href="{{ url_for('lab_pdf.lab_pdf_upload', id=p.id) }}" class="btn btn-sm" style="background:#6a1b9a;color:white">📄 Lab PDF</a>
-<a href="{{ url_for('imaging.imagenes_lista', id=p.id) }}" class="btn btn-sm" style="background:#37474f;color:white">📷 Imagen</a>
+<a href="{{ url_for('lab_pdf.lab_pdf_upload', id=p.id) }}" class="btn btn-sm" style="background:#6a1b9a;color:white">Lab PDF</a>
+<a href="{{ url_for('imaging.imagenes_lista', id=p.id) }}" class="btn btn-sm" style="background:#37474f;color:white">Imagen</a>
 </div>
 </div>
 

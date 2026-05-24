@@ -128,16 +128,16 @@ def bariatria_ver(bpid):
             bars += '<div style="font-size:0.6rem;color:#555">' + str(d['peso']) + '</div>'
             bars += '<div style="width:100%;background:#0d3b66;height:' + str(h) + 'px;border-radius:3px 3px 0 0;min-height:10px"></div>'
             bars += '<div style="font-size:0.55rem;color:#888;margin-top:0.15rem">' + d['fecha'] + '</div></div>'
-        chart = '<div class="card"><h2>📈 Evolucion de peso</h2><div style="display:flex;align-items:flex-end;gap:0.3rem;height:130px;padding:0.5rem;border-bottom:2px solid #ddd">' + bars + '</div></div>'
+        chart = '<div class="card"><h2>Evolucion de peso</h2><div style="display:flex;align-items:flex-end;gap:0.3rem;height:130px;padding:0.5rem;border-bottom:2px solid #ddd">' + bars + '</div></div>'
 
     soporte = ''
     if ult and bp.peso_inicial:
         semanas = len(mediciones)
-        soporte = '<div class="card" style="background:#f0f7ff"><h2>💡 Recomendacion</h2>'
+        soporte = '<div class="card" style="background:#f0f7ff"><h2>Recomendacion</h2>'
         if perdida_pct >= 5:
-            soporte += '<p style="color:#2e7d32"><strong>✅ Respuesta adecuada:</strong> Perdida del ' + str(perdida_pct) + '% en ' + str(semanas) + ' mediciones.</p>'
+            soporte += '<p style="color:#2e7d32"><strong>Respuesta adecuada:</strong> Perdida del ' + str(perdida_pct) + '% en ' + str(semanas) + ' mediciones.</p>'
         elif perdida_pct >= 3:
-            soporte += '<p style="color:#e65100"><strong>⚠️ Respuesta moderada:</strong> Perdida del ' + str(perdida_pct) + '%.</p>'
+            soporte += '<p style="color:#e65100"><strong>Respuesta moderada:</strong> Perdida del ' + str(perdida_pct) + '%.</p>'
         else:
             soporte += '<p style="color:#c62828"><strong>🔴 Respuesta insuficiente:</strong> Perdida del ' + str(perdida_pct) + '%.</p>'
         soporte += '</div>'
