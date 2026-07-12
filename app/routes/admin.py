@@ -282,3 +282,51 @@ def admin_cie10():
     html_out = '<div class="header-bar"><h1>CIE-10</h1><form method="GET" class="flex"><input type="text" name="q" value="' + h_escape(q) + '" placeholder="Buscar..." style="width:250px"><button class="btn btn-sm">Buscar</button></form></div>'
     html_out += '<div class="card"><p>' + str(len(codes)) + ' codigos</p><table><thead><tr><th>Codigo</th><th>Descripcion</th><th>Categoria</th></tr></thead><tbody>' + rows + '</tbody></table></div>'
     return render_content(html_out)
+
+
+# ── Mi Perfil ──────────────────────────────────────────────────────────
+@admin_bp.route("/mi-perfil", methods=["GET", "POST"])
+@login_required
+def mi_perfil():
+    if request.method == "POST":
+        current_user.nombre = request.form.get('nombre', current_user.nombre)
+        current_user.cedula = request.form.get('cedula', current_user.cedula)
+        current_user.telefono = request.form.get('telefono', '')
+        current_user.direccion_consultorio = request.form.get('direccion', '')
+        current_user.email = request.form.get('email', current_user.email)
+        db.session.commit()
+
+        # Handle logo upload
+        logo_file = request.files.get('logo')
+        if logo_file and logo_file.filename:
+            import re
+            if re.search(r'\.(png|jpg|jpeg)$', logo_file.filename, re.I):
+                from pathlib import Path
+                logo_path = Path(__file__).resolve().parent.parent.parent / 'static' / 'img' / 'logo.png'
+                logo_path.parent.mkdir(parents=True, exist_ok=True)
+                logo_file.save(str(logo_path))
+                flash('Logo actualizado', 'success')
+
+        flash('Perfil actualizado', 'success')
+        return redirect('/mi-perfil')
+
+    tel = current_user.telefono or ''
+    dir_ = current_user.direccion_consultorio or ''
+    logo_msg = ''
+    from pathlib import Path as _Path
+    if (_Path(__file__).resolve().parent.parent.parent / 'static' / 'img' / 'logo.png').exists():
+        logo_msg = '<div style="color:#888;font-size:0.8rem">Logo actual cargado</div>'
+
+    html = '<div class="header-bar"><h1>Mi Perfil</h1></div>' + logo_msg
+    html += '<div class="card"><form method="POST" enctype="multipart/form-data">'
+    html += '<div class="grid-2">'
+    html += '<div><label>Nombre</label><input name="nombre" value="' + str(current_user.nombre or '') + '"></div>'
+    html += '<div><label>Cedula Profesional</label><input name="cedula" value="' + str(current_user.cedula or '') + '"></div>'
+    html += '<div><label>Telefono</label><input name="telefono" value="' + tel + '"></div>'
+    html += '<div><label>Email</label><input name="email" value="' + str(current_user.email or '') + '"></div>'
+    html += '<div style="grid-column:span 2"><label>Direccion del consultorio</label><textarea name="direccion" rows="2">' + dir_ + '</textarea></div>'
+    html += '<div style="grid-column:span 2"><label>Logo (PNG/JPG)</label><input type="file" name="logo" accept="image/png,image/jpeg"></div>'
+    html += '</div>'
+    html += '<div class="flex"><button class="btn btn-primary">Guardar cambios</button>'
+    html += '<a href="/" class="btn btn-outline">Cancelar</a></div></form></div>'
+    return render_content(html, 'Mi Perfil')

@@ -3,7 +3,7 @@ from datetime import datetime, date, timedelta
 from flask import Blueprint, request, redirect, url_for, flash, Response
 from flask_login import login_required, current_user
 from app.extensions import db
-from app.models import Patient, Appointment
+from app.models import Patient, Appointment, PatientPendiente
 from app.utils import render_content
 
 appointments_bp = Blueprint('appointments', __name__, url_prefix='')
@@ -28,10 +28,20 @@ def citas():
         Appointment.fecha >= month_start, Appointment.fecha < month_end
     ).order_by(Appointment.fecha).all()
 
+    # Tambien pendientes con recordatorio en el mes
+    pend_mes = PatientPendiente.query.filter(
+        PatientPendiente.fecha_recordatorio >= month_start,
+        PatientPendiente.fecha_recordatorio < month_end
+    ).order_by(PatientPendiente.fecha_recordatorio).all()
+
     dia_citas = {}
     for c in citas_mes:
         d = c.fecha.day
-        dia_citas.setdefault(d, []).append(c)
+        dia_citas.setdefault(d, []).append(('cita', c))
+    for p in pend_mes:
+        if p.fecha_recordatorio:
+            d = p.fecha_recordatorio.day
+            dia_citas.setdefault(d, []).append(('pend', p))
 
     first_weekday = month_start.weekday()
     days_in_month = (month_end - month_start).days
@@ -60,14 +70,27 @@ def citas():
                 grid += '<td' + today_class + '>'
                 grid += '<div style="font-size:0.75rem;font-weight:600;color:#333;margin-bottom:0.1rem">' + str(day_num) + '</div>'
                 if day_num in dia_citas:
-                    for c in dia_citas[day_num]:
-                        color = tipo_colors.get(c.tipo.lower() if c.tipo else '', '#f5f5f5')
-                        lbl = tipo_labels.get(c.tipo.lower() if c.tipo else '', '?')
-                        done = 'line-through;opacity:0.5' if c.completed else ''
-                        grid += '<div style="background:' + color + ';border-radius:3px;padding:0.05rem 0.15rem;margin:0.05rem 0;font-size:0.55rem;' + done + '" title="' + str(c.patient.nombre) + ' - ' + str(c.lugar or '') + '">'
-                        grid += '<a href="/paciente/' + str(c.patient.id) + '" style="color:#333;text-decoration:none">' + lbl + ' ' + str(c.patient.nombre)[:8] + '</a>'
-                        grid += '<a href="' + url_for('appointments.cita_ics', id=c.id) + '" style="float:right;color:#1a73e8;text-decoration:none;font-size:0.5rem" title="Exportar a Google Calendar">G</a>'
-                        grid += '</div>'
+                    for item in dia_citas[day_num]:
+                        typ, obj = item
+                        if typ == 'cita':
+                            c = obj
+                            color = tipo_colors.get(c.tipo.lower() if c.tipo else '', '#f5f5f5')
+                            lbl = tipo_labels.get(c.tipo.lower() if c.tipo else '', '?')
+                            done = 'line-through;opacity:0.5' if c.completed else ''
+                            pago = ''
+                            if hasattr(c, 'pagada') and c.pagada:
+                                pago = ' ✅'
+                            grid += '<div style="background:' + color + ';border-radius:3px;padding:0.05rem 0.15rem;margin:0.05rem 0;font-size:0.55rem;' + done + '" title="' + str(c.patient.nombre) + ' - ' + str(c.lugar or '') + '">'
+                            grid += '<a href="/paciente/' + str(c.patient.id) + '" style="color:#333;text-decoration:none">' + lbl + ' ' + str(c.patient.nombre)[:8] + '</a>'
+                            grid += '<a href="' + url_for('appointments.cita_ics', id=c.id) + '" style="float:right;color:#1a73e8;text-decoration:none;font-size:0.5rem" title="Exportar a Google Calendar">G</a>'
+                            grid += '</div>'
+                        elif typ == 'pend':
+                            p = obj
+                            done = 'line-through;opacity:0.5' if p.completado else ''
+                            grid += '<div style="background:#fff3e0;border:1px solid #e65100;border-radius:3px;padding:0.05rem 0.15rem;margin:0.05rem 0;font-size:0.55rem;' + done + '" title="' + str(p.descripcion) + '">'
+                            grid += '<a href="/paciente/' + str(p.patient_id) + '" style="color:#e65100;text-decoration:none;font-weight:600">P ' + str(p.patient.nombre)[:8] + '</a>'
+                            grid += '<span style="float:right;color:#e65100;font-size:0.5rem">' + (p.fecha_recordatorio.strftime('%H:%M') if p.fecha_recordatorio else '') + '</span>'
+                            grid += '</div>'
                 grid += '</td>'
                 day_num += 1
             else:
@@ -75,19 +98,42 @@ def citas():
         grid += '</tr>'
     grid += '</tbody></table>'
 
-    prox = Appointment.query.filter(Appointment.fecha >= now, Appointment.completed == False).order_by(Appointment.fecha).limit(5).all()
+    # Proximas citas
+    prox = Appointment.query.filter(Appointment.fecha >= now, Appointment.completed == False).order_by(Appointment.fecha).limit(10).all()
     prox_rows = ''
     for c in prox:
+        pago_badge = '<span style="color:#2e7d32;font-weight:bold">Pagado</span>' if c.pagada else '<a href="' + url_for('appointments.marcar_pagada', id=c.id) + '" class="btn btn-sm" style="background:#f57f17;color:white;text-decoration:none;font-size:0.6rem">Pendiente</a>'
         prox_rows += '<tr><td>' + c.fecha.strftime('%d/%m %H:%M') + '</td><td><a href="/paciente/' + str(c.patient.id) + '">' + c.patient.nombre + ' ' + str(c.patient.apellidos or '') + '</a></td>'
-        prox_rows += '<td>' + str(c.tipo or '-') + '</td><td>' + str(c.lugar or '-') + '</td>'
+        prox_rows += '<td>' + str(c.tipo or '-') + '</td><td>' + pago_badge + '</td>'
+        prox_rows += '<td>' + (str(c.monto or '') and '$' + str(c.monto) or '-') + '</td>'
         prox_rows += '<td><a href="' + url_for('appointments.completar_cita', id=c.id) + '" class="btn btn-success btn-sm">OK</a></td></tr>'
-    if not prox_rows: prox_rows = '<tr><td colspan="5" class="empty">Sin citas pendientes</td></tr>'
+    if not prox_rows: prox_rows = '<tr><td colspan="6" class="empty">Sin citas pendientes</td></tr>'
+
+    # Proximos pendientes con recordatorio
+    prox_pend = PatientPendiente.query.filter(
+        PatientPendiente.fecha_recordatorio >= now,
+        PatientPendiente.completado == False
+    ).order_by(PatientPendiente.fecha_recordatorio).limit(5).all()
+    pend_rows = ''
+    for p in prox_pend:
+        pend_rows += '<tr><td>' + p.fecha_recordatorio.strftime('%d/%m %H:%M') + '</td>'
+        pend_rows += '<td><a href="/paciente/' + str(p.patient_id) + '">' + str(p.patient.nombre) + ' ' + str(p.patient.apellidos or '') + '</a></td>'
+        pend_rows += '<td>' + str(p.tipo) + '</td>'
+        pend_rows += '<td>' + str(p.descripcion)[:40] + '</td>'
+        pend_rows += '<td>' + ('Notificado' if p.notificado else 'Pendiente') + '</td>'
+        pend_rows += '<td><a href="' + url_for('pendientes.completar_pendiente', pid=p.id) + '" class="btn btn-success btn-sm">OK</a></td></tr>'
+    if not pend_rows: pend_rows = '<tr><td colspan="6" class="empty">Sin pendientes con recordatorio</td></tr>'
 
     total_mes = len(citas_mes)
-    pendientes = Appointment.query.filter(Appointment.fecha >= now, Appointment.completed == False).count()
+    pend_citas = Appointment.query.filter(Appointment.fecha >= now, Appointment.completed == False).count()
+    pend_pendientes = PatientPendiente.query.filter(
+        PatientPendiente.completado == False,
+        PatientPendiente.fecha_recordatorio.isnot(None)
+    ).count()
 
     stats = '<div class="stats"><div class="stat-card blue"><div class="num">' + str(total_mes) + '</div><div class="label">Citas este mes</div></div>'
-    stats += '<div class="stat-card orange"><div class="num">' + str(pendientes) + '</div><div class="label">Pendientes</div></div>'
+    stats += '<div class="stat-card orange"><div class="num">' + str(pend_citas) + '</div><div class="label">Citas pendientes</div></div>'
+    stats += '<div class="stat-card" style="background:#fff3e0"><div class="num" style="color:#e65100">' + str(pend_pendientes) + '</div><div class="label">Recordatorios pendientes</div></div>'
     stats += '<div class="stat-card green"><div class="num">' + str(Appointment.query.filter(Appointment.completed == True, Appointment.fecha >= month_start, Appointment.fecha < month_end).count()) + '</div><div class="label">Completadas</div></div></div>'
 
     nav = '<div class="flex" style="justify-content:space-between;align-items:center;margin-bottom:0.5rem">'
@@ -96,13 +142,14 @@ def citas():
     nav += '<a href="/citas?year=' + str(next_y) + '&month=' + str(next_m) + '" class="btn btn-outline btn-sm">' + names_mes[next_m - 1] + ' →</a>'
     nav += '</div>'
 
-    html = '<div class="header-bar"><h1>Calendario de Citas</h1><div class="sub">' + str(pendientes) + ' pendientes</div><div class="flex">'
+    html = '<div class="header-bar"><h1>Calendario</h1><div class="sub">' + str(pend_citas) + ' citas pendientes, ' + str(pend_pendientes) + ' recordatorios</div><div class="flex">'
     html += '<a href="' + url_for('appointments.nueva_cita') + '" class="btn btn-primary">+ Nueva Cita</a>'
     html += '<a href="/citas/hoy" class="btn btn-outline">Hoy</a>'
     html += '<a href="/citas/ics" class="btn btn-outline">Exportar todo (.ics)</a></div></div>'
     html += stats + '<div class="card">' + nav + grid + '</div>'
     html += '<div class="card"><h2>Proximas Citas</h2><table><thead><tr><th>Fecha</th><th>Paciente</th><th>Tipo</th><th>Lugar</th><th></th></tr></thead><tbody>' + prox_rows + '</tbody></table></div>'
-    html += '<div class="card" style="background:#fff3e0"><h2>Recordatorios</h2>'
+    html += '<div class="card" style="background:#fff3e0"><h2>Proximos Pendientes</h2><table><thead><tr><th>Recordatorio</th><th>Paciente</th><th>Tipo</th><th>Descripcion</th><th>Estado</th><th></th></tr></thead><tbody>' + pend_rows + '</tbody></table></div>'
+    html += '<div class="card"><h2>Recordatorios de Citas</h2>'
     html += '<p style="font-size:0.82rem;color:#555">Puedes exportar citas individuales a Google Calendar haciendo clic en <strong>G</strong> en cada cita del calendario, o descargar el archivo .ics completo.</p></div>'
     return render_content(html, 'Citas - Calendario')
 
@@ -139,6 +186,16 @@ def completar_cita(id):
     c.completed = True
     db.session.commit()
     flash('Cita completada', 'success')
+    return redirect(url_for('appointments.citas'))
+
+
+@appointments_bp.route("/cita/<int:id>/marcar-pagada")
+@login_required
+def marcar_pagada(id):
+    c = Appointment.query.get_or_404(id)
+    c.pagada = True
+    db.session.commit()
+    flash('Cita marcada como pagada', 'success')
     return redirect(url_for('appointments.citas'))
 
 

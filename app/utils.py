@@ -76,3 +76,14 @@ def csrf_protect():
             return f(*args, **kwargs)
         return wrapper
     return decorator
+
+
+# ── Seguimiento: auto-log helper ─────────────────────────────────────
+
+def append_seguimiento(patient, texto):
+    """Append a timestamped line to a patient's notas_seguimiento log."""
+    from datetime import datetime
+    now = datetime.now().strftime('%d/%m/%Y %H:%M')
+    entry = '\n[' + now + '] ' + texto
+    current = patient.notas_seguimiento or ''
+    patient.notas_seguimiento = (current + entry).strip()

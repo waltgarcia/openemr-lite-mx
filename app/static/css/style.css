@@ -359,6 +359,21 @@ textarea { min-height: 65px; resize: vertical; }
   color: var(--text-secondary);
 }
 
+/* ── Wound Photos ──────────────────────────── */
+.wound-thumb {
+  width: 60px;
+  height: 60px;
+  object-fit: cover;
+  border-radius: 4px;
+  cursor: pointer;
+  border: 1px solid var(--border);
+  transition: transform .15s ease, box-shadow .15s ease;
+}
+.wound-thumb:hover {
+  transform: scale(1.1);
+  box-shadow: 0 2px 8px rgba(0,0,0,.15);
+}
+
 /* ── Responsive ────────────────────────────── */
 @media (max-width: 768px) {
   .sidebar { width: 100%; height: auto; position: relative; }

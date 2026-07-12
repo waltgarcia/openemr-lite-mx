@@ -1,4 +1,4 @@
-"""OpenEMR Lite - App Factory"""
+"""OpenEMR Lite - App Factory con soporte de modulos"""
 import os
 from pathlib import Path
 
@@ -7,6 +7,36 @@ from config import DevelopmentConfig, ProductionConfig, BASE_DIR, INSTANCE_DIR
 
 from app.extensions import db, login_manager
 from app.utils import generate_csrf_token
+from app.module_loader import load_config, get_all_enabled_blueprints, validate_config, is_module_enabled
+
+# ── Mapa: nombre_blueprint → (archivo, modulo) ────────────────────────
+BLUEPRINT_MAP = {
+    'auth':             ('app.routes.auth',             'auth_bp'),
+    'dashboard':        ('app.routes.dashboard',        'dashboard_bp'),
+    'pacientes':        ('app.routes.pacientes',        'pacientes_bp'),
+    'clinical_notes':   ('app.routes.clinical_notes',   'clinical_notes_bp'),
+    'prescriptions':    ('app.routes.prescriptions',    'prescriptions_bp'),
+    'appointments':     ('app.routes.appointments',     'appointments_bp'),
+    'pharmacy':         ('app.routes.pharmacy',         'pharmacy_bp'),
+    'lab':              ('app.routes.lab',              'lab_bp'),
+    'vaccines':         ('app.routes.vaccines',         'vaccines_bp'),
+    'invoices':         ('app.routes.invoices',         'invoices_bp'),
+    'consents':         ('app.routes.consents',         'consents_bp'),
+    'nursing':          ('app.routes.nursing',          'nursing_bp'),
+    'clinical_history': ('app.routes.clinical_history', 'clinical_history_bp'),
+    'norma':            ('app.routes.norma',            'norma_bp'),
+    'admin':            ('app.routes.admin',            'admin_bp'),
+    'api':              ('app.routes.api',              'api_bp'),
+    'pendientes':       ('app.routes.pendientes',       'pendientes_bp'),
+    'formatos':         ('app.routes.formatos',         'formatos_bp'),
+    'lab_pdf':          ('app.routes.lab_pdf',          'lab_pdf_bp'),
+    # Modulo: heridas
+    'wounds':           ('app.routes.wounds',           'wounds_bp'),
+    'imaging':          ('app.routes.imaging',          'imaging_bp'),
+    # Modulo: bariatria
+    'bariatria':        ('app.routes.bariatria',        'bariatria_bp'),
+    'reportes':         ('app.routes.reportes',         'reportes_bp'),
+}
 
 
 def create_app(config_name='development'):
@@ -17,13 +47,12 @@ def create_app(config_name='development'):
     else:
         app.config.from_object(DevelopmentConfig)
 
-    # ── Seguridad: Configuración de sesión ────────────────────────────
+    # ── Seguridad ──────────────────────────────────────────────────────
     app.config['SESSION_COOKIE_HTTPONLY'] = True
     app.config['SESSION_COOKIE_SAMESITE'] = 'Lax'
-    app.config['PERMANENT_SESSION_LIFETIME'] = 28800  # 8 horas
+    app.config['PERMANENT_SESSION_LIFETIME'] = 28800
     app.config['SESSION_REFRESH_EACH_REQUEST'] = True
 
-    # Ensure instance dir exists
     os.makedirs(INSTANCE_DIR, exist_ok=True)
 
     # Initialize extensions
@@ -32,21 +61,19 @@ def create_app(config_name='development'):
     login_manager.login_view = 'auth.login'
     login_manager.login_message = 'Inicia sesion para acceder'
 
-    # ── User loader ───────────────────────────────────────────────────
+    # User loader
     from app.models import User
 
     @login_manager.user_loader
     def load_user(user_id):
         return User.query.get(int(user_id))
 
-    # ── CSRF Token en todos los templates ────────────────────────────
+    # CSRF Token
     @app.context_processor
     def inject_csrf():
-        return {
-            '_csrf_token': generate_csrf_token(),
-        }
+        return {'_csrf_token': generate_csrf_token()}
 
-    # ── Security Headers Middleware ────────────────────────────────────
+    # Security Headers
     @app.after_request
     def security_headers(response):
         response.headers['X-Content-Type-Options'] = 'nosniff'
@@ -57,50 +84,29 @@ def create_app(config_name='development'):
             response.headers['Strict-Transport-Security'] = 'max-age=31536000; includeSubDomains'
         return response
 
-    # ── Register blueprints ───────────────────────────────────────────
-    from app.routes.auth import auth_bp
-    from app.routes.dashboard import dashboard_bp
-    from app.routes.pacientes import pacientes_bp
-    from app.routes.clinical_notes import clinical_notes_bp
-    from app.routes.wounds import wounds_bp
-    from app.routes.prescriptions import prescriptions_bp
-    from app.routes.appointments import appointments_bp
-    from app.routes.pharmacy import pharmacy_bp
-    from app.routes.lab import lab_bp
-    from app.routes.vaccines import vaccines_bp
-    from app.routes.invoices import invoices_bp
-    from app.routes.consents import consents_bp
-    from app.routes.nursing import nursing_bp
-    from app.routes.clinical_history import clinical_history_bp
-    from app.routes.bariatria import bariatria_bp
-    from app.routes.norma import norma_bp
-    from app.routes.admin import admin_bp
-    from app.routes.reportes import reportes_bp
-    from app.routes.lab_pdf import lab_pdf_bp
-    from app.routes.imaging import imaging_bp
-    from app.routes.api import api_bp
+    # ── Carga condicional de modulos ──────────────────────────────────
+    cfg = load_config()
+    enabled_bps = get_all_enabled_blueprints()
 
-    app.register_blueprint(auth_bp)
-    app.register_blueprint(dashboard_bp)
-    app.register_blueprint(pacientes_bp)
-    app.register_blueprint(clinical_notes_bp)
-    app.register_blueprint(wounds_bp)
-    app.register_blueprint(prescriptions_bp)
-    app.register_blueprint(appointments_bp)
-    app.register_blueprint(pharmacy_bp)
-    app.register_blueprint(lab_bp)
-    app.register_blueprint(vaccines_bp)
-    app.register_blueprint(invoices_bp)
-    app.register_blueprint(consents_bp)
-    app.register_blueprint(nursing_bp)
-    app.register_blueprint(clinical_history_bp)
-    app.register_blueprint(bariatria_bp)
-    app.register_blueprint(norma_bp)
-    app.register_blueprint(admin_bp)
-    app.register_blueprint(reportes_bp)
-    app.register_blueprint(lab_pdf_bp)
-    app.register_blueprint(imaging_bp)
-    app.register_blueprint(api_bp)
+    # Validar dependencias
+    dep_errors = validate_config()
+    for err in dep_errors:
+        app.logger.warning(err)
+
+    for bp_name in enabled_bps:
+        if bp_name not in BLUEPRINT_MAP:
+            app.logger.warning(f"Blueprint '{bp_name}' no esta en BLUEPRINT_MAP, ignorando")
+            continue
+        module_path, bp_var = BLUEPRINT_MAP[bp_name]
+        try:
+            bp_module = __import__(module_path, fromlist=[bp_var])
+            blueprint = getattr(bp_module, bp_var)
+            app.register_blueprint(blueprint)
+        except Exception as e:
+            app.logger.error(f"Error cargando blueprint '{bp_name}': {e}")
+
+    app.logger.info(f"Modulos activos: {cfg.get('modules', {}).keys()}")
+    app.logger.info(f"Blueprints registrados: {enabled_bps}")
 
     # Create tables and seed
     with app.app_context():
@@ -108,7 +114,7 @@ def create_app(config_name='development'):
         from seeds import seed_all
         seed_all()
 
-    # Telemetria (intento silencioso, solo si activado)
+    # Telemetria
     with app.app_context():
         try:
             from app.telemetry import collect_and_send

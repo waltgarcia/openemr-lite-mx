@@ -19,13 +19,17 @@ class User(UserMixin, db.Model):
     email = db.Column(db.String(120), unique=True)
     password_hash = db.Column(db.String(256))
     nombre = db.Column(db.String(200))
-    cedula = db.Column(db.String(50))  # Professional license number
-    titulo_profesional = db.Column(db.String(300))  # e.g. MEDICO CIRUJANO
-    institucion_cedula = db.Column(db.String(300))  # Institution that issued degree
-    cedula_verificada = db.Column(db.Boolean, default=False)  # Validated against SEP
-    fecha_verificacion = db.Column(db.DateTime)  # When validation occurred
+    cedula = db.Column(db.String(50))
+    titulo_profesional = db.Column(db.String(300))
+    institucion_cedula = db.Column(db.String(300))
+    cedula_verificada = db.Column(db.Boolean, default=False)
+    fecha_verificacion = db.Column(db.DateTime)
+    telefono = db.Column(db.String(50))
+    direccion_consultorio = db.Column(db.Text)
     role_id = db.Column(db.Integer, db.ForeignKey('roles.id'))
     role = db.relationship('Role', backref='users')
+    consultorio_id = db.Column(db.Integer, db.ForeignKey('consultorios.id'))
+    consultorio = db.relationship('Consultorio', backref='usuarios')
     created_at = db.Column(db.DateTime, default=datetime.utcnow)
     is_active = db.Column(db.Boolean, default=True)
 
@@ -53,6 +57,8 @@ class Patient(db.Model):
     alergias = db.Column(db.Text)
     diagnosticos = db.Column(db.Text)
     antecedentes = db.Column(db.Text)
+    notas_seguimiento = db.Column(db.Text)  # Running log of all follow-up notes, auto-populated
+    telegram_id = db.Column(db.String(100))  # Telegram chat/user ID for messaging
     created_at = db.Column(db.DateTime, default=datetime.utcnow)
     updated_at = db.Column(db.DateTime, default=datetime.utcnow, onupdate=datetime.utcnow)
 
@@ -66,6 +72,7 @@ class Patient(db.Model):
     consents = db.relationship('InformedConsent', lazy=True, cascade='all,delete')
     nursing_notes = db.relationship('NursingNote', lazy=True, cascade='all,delete')
     clinical_histories = db.relationship('ClinicalHistory', lazy=True, cascade='all,delete')
+    pendientes = db.relationship('PatientPendiente', backref='patient', lazy=True, cascade='all,delete')
 
     @property
     def edad(self):
@@ -93,7 +100,7 @@ class ClinicalNote(db.Model):
     # Tipo de nota según NOM-004 Sección 8
     nota_type = db.Column(db.String(50), default='consulta')
     # consulted, urgencias, evolucion, referencia, interconsulta,
-    # preoperatoria, preanestesica, postoperatoria, postanestesica, egreso
+    # preoperatoria, preanestésica, postoperatoria, postanestésica, egreso
     
     # Campos SOAP / básico (se usa en consulta y urgencias)
     subjetivo = db.Column(db.Text)
@@ -167,6 +174,10 @@ class ClinicalNote(db.Model):
     peso = db.Column(db.String(10))
     talla = db.Column(db.String(10))
     
+    # Nota de Curacion de Heridas
+    wound_data = db.Column(db.Text)  # JSON array: [{wound_id, aspecto, curacion, plan_herida}, ...]
+    cura_materiales = db.Column(db.Text)  # Materiales generales usados en la curacion
+
     # Relacion
     patient = db.relationship('Patient', overlaps='clinical_notes')
     # Metadatos
@@ -231,11 +242,42 @@ class WoundEvolution(db.Model):
     id = db.Column(db.Integer, primary_key=True)
     wound_id = db.Column(db.Integer, db.ForeignKey('wounds.id'), nullable=False)
     fecha = db.Column(db.Date, default=date.today)
-    tamano = db.Column(db.String(100))
-    exudado = db.Column(db.String(50))
-    color = db.Column(db.String(100))
+    tamano = db.Column(db.String(100))       # legacy, ej: "3x2 cm"
+    exudado = db.Column(db.String(50))       # legacy: Leve/Moderado/Abundante
+    color = db.Column(db.String(100))        # legacy: tejido granulacion/fibrina/etc
     descripcion = db.Column(db.Text)
     foto_path = db.Column(db.String(500))
+    foto_despues_path = db.Column(db.String(500))
+
+    # ── RESVECH 2.0 ─────────────────────────────────────────────────────────
+    # Basado en: Restrepo-Medrano JC, et al. Gerokomos 22(4), 176-183
+    # 6 dimensiones, puntaje total 0-34
+    resvech_dimension = db.Column(db.Integer, default=0)         # 0-6: superficie de la lesión
+    resvech_profundidad = db.Column(db.Integer, default=0)       # 0-4: tejidos afectados
+    resvech_bordes = db.Column(db.Integer, default=0)            # 0-4: estado de los bordes
+    resvech_tejido = db.Column(db.Integer, default=0)            # 0-4: tipo de tejido en lecho
+    resvech_exudado = db.Column(db.Integer, default=0)           # 0-3: cantidad de exudado
+    resvech_infeccion = db.Column(db.Integer, default=0)         # 0-14: signos infeccion/inflamacion (suma checkboxes)
+    resvech_infeccion_detalle = db.Column(db.String(200))
+    resvech_dimension_label = db.Column(db.String(30))
+    resvech_profundidad_label = db.Column(db.String(50))
+    resvech_bordes_label = db.Column(db.String(50))
+    resvech_tejido_label = db.Column(db.String(50))
+    resvech_exudado_label = db.Column(db.String(30))
+
+    @property
+    def resvech_total(self):
+        return (self.resvech_dimension or 0) + (self.resvech_profundidad or 0) + \
+               (self.resvech_bordes or 0) + (self.resvech_tejido or 0) + \
+               (self.resvech_exudado or 0) + (self.resvech_infeccion or 0)
+
+    @property
+    def resvech_nivel(self):
+        t = self.resvech_total
+        if t <= 5: return "Cerca de la cicatrización"
+        if t <= 10: return "Retraso en la cicatrización"
+        if t <= 15: return "Deterioro significativo"
+        return "Herida crítica"
 
 # ── Medicamentos ────────────────────────────────────────────────────────────
 class Medication(db.Model):
@@ -260,6 +302,7 @@ class Prescription(db.Model):
     created_at = db.Column(db.DateTime, default=datetime.utcnow)
     valida_hasta = db.Column(db.Date)
     notas = db.Column(db.Text)
+    recomendaciones_no_farmacologicas = db.Column(db.Text)
     folio = db.Column(db.String(50), unique=True)
     items = db.relationship('PrescriptionItem', backref='prescription', lazy=True, cascade='all,delete')
     patient = db.relationship('Patient', backref='prescriptions')
@@ -394,6 +437,9 @@ class Appointment(db.Model):
     completed = db.Column(db.Boolean, default=False)
     notificado = db.Column(db.Boolean, default=False)  # reminder sent
     recordatorio = db.Column(db.Integer, default=24)  # hours before to remind
+    pagada = db.Column(db.Boolean, default=False)
+    monto = db.Column(db.Float)
+    metodo_pago = db.Column(db.String(50))
     created_at = db.Column(db.DateTime, default=datetime.utcnow)
     patient = db.relationship('Patient', overlaps='appointments')
     
@@ -587,7 +633,7 @@ class BariatricMeasurement(db.Model):
     colesterol_total = db.Column(db.Float)
     trigliceridos = db.Column(db.Float)
     
-    # Dosis actual en esta medición
+    # Dosis actual en esta medicion
     dosis = db.Column(db.String(50))
     cambio_dosis = db.Column(db.String(20))  # subio, mantuvo, bajo
     
@@ -642,3 +688,95 @@ class ImagingStudy(db.Model):
     filename = db.Column(db.String(300))
     notas = db.Column(db.Text)
     patient = db.relationship('Patient')
+
+
+# ── Pendientes / Seguimiento ───────────────────────────────────────────────
+PENDIENTE_TIPOS = ['analisis', 'estudio_imagen', 'referencia', 'cita_especialista',
+                   'resultado_lab', 'documentacion', 'medicamento', 'otro']
+
+
+class PatientPendiente(db.Model):
+    __tablename__ = 'patient_pendientes'
+    id = db.Column(db.Integer, primary_key=True)
+    patient_id = db.Column(db.Integer, db.ForeignKey('patients.id'), nullable=False)
+    created_at = db.Column(db.DateTime, default=datetime.utcnow)
+
+    descripcion = db.Column(db.Text, nullable=False)
+    tipo = db.Column(db.String(50), default='otro')
+    fecha_limite = db.Column(db.Date)
+    fecha_recordatorio = db.Column(db.DateTime)  # When to send the reminder
+    completado = db.Column(db.Boolean, default=False)
+    fecha_completado = db.Column(db.DateTime)
+    notificado = db.Column(db.Boolean, default=False)  # Already messaged the patient
+    notas = db.Column(db.Text)
+
+    def completar(self):
+        self.estatus = 'Completado'
+        self.fecha_completado = datetime.utcnow()
+
+
+class BariatricLab(db.Model):
+    """Resultados de laboratorio para pacientes en bariatria."""
+    __tablename__ = 'bariatric_labs'
+    id = db.Column(db.Integer, primary_key=True)
+    bariatric_id = db.Column(db.Integer, db.ForeignKey('bariatric_patients.id'), nullable=False)
+    fecha = db.Column(db.Date, nullable=False, default=date.today)
+    created_at = db.Column(db.DateTime, default=datetime.utcnow)
+    
+    # Metabólicos
+    glucosa_ayuno = db.Column(db.Float)
+    hba1c = db.Column(db.Float)
+    colesterol_total = db.Column(db.Float)
+    ldl = db.Column(db.Float)
+    hdl = db.Column(db.Float)
+    trigliceridos = db.Column(db.Float)
+    
+    # Función hepática/renal
+    creatinina = db.Column(db.Float)
+    alt_tgp = db.Column(db.Float)
+    ast_tgo = db.Column(db.Float)
+    
+    # Nutricionales
+    vitamina_b12 = db.Column(db.Float)
+    vitamina_d = db.Column(db.Float)
+    hierro_serico = db.Column(db.Float)
+    ferritina = db.Column(db.Float)
+    albumina = db.Column(db.Float)
+    
+    # Otros
+    acido_urico = db.Column(db.Float)
+    tsh = db.Column(db.Float)
+    
+    bariatric = db.relationship('BariatricPatient', backref=db.backref('labs', lazy=True, cascade='all,delete'))
+
+
+# ── Formatos / Formularios ──────────────────────────────────────────────
+class Formato(db.Model):
+    __tablename__ = 'formatos'
+    id = db.Column(db.Integer, primary_key=True)
+    nombre = db.Column(db.String(300), nullable=False)
+    filename = db.Column(db.String(300), nullable=False)
+    descripcion = db.Column(db.Text)
+    uploaded_at = db.Column(db.DateTime, default=datetime.utcnow)
+
+
+# ── Multi-tenant / Consultorios ──────────────────────────────────────────
+class Consultorio(db.Model):
+    __tablename__ = 'consultorios'
+    id = db.Column(db.Integer, primary_key=True)
+    nombre = db.Column(db.String(200), nullable=False)
+    direccion = db.Column(db.Text)
+    telefono = db.Column(db.String(50))
+    activo = db.Column(db.Boolean, default=True)
+    created_at = db.Column(db.DateTime, default=datetime.utcnow)
+
+
+# ── Parche: columnas nuevas (migración manual) ──────────────────────────
+# Ejecutar desde terminal:
+#   ALTER TABLE users ADD COLUMN consultorio_id INTEGER REFERENCES consultorios(id);
+#   ALTER TABLE users ADD COLUMN is_superadmin BOOLEAN DEFAULT 0;
+#   ALTER TABLE users ADD COLUMN consultorio_nombre VARCHAR(200);
+#   ALTER TABLE appointments ADD COLUMN pagada BOOLEAN DEFAULT 0;
+#   ALTER TABLE appointments ADD COLUMN monto DECIMAL(10,2);
+#   ALTER TABLE appointments ADD COLUMN metodo_pago VARCHAR(50);
+#   CREATE TABLE consultorios (id INTEGER PRIMARY KEY, ...);

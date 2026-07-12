@@ -29,7 +29,7 @@ def lab_pdf_upload(id):
             flash('El archivo no es un PDF valido', 'error')
             return redirect(request.path)
 
-        PDF_DIR = Path(current_app.config.get('PDF_DIR', '/home/kali/Documents/misdocs/Pacientes/pdf'))
+        PDF_DIR = Path(current_app.config.get('PDF_DIR', str(Path.home() / 'Documents/my_vault/Pacientes/pdf')))
         fn = 'lab_' + str(id) + '_' + datetime.now().strftime('%Y%m%d_%H%M%S') + '.pdf'
         pdf_dir = PDF_DIR / 'lab_pdfs'
         pdf_dir.mkdir(exist_ok=True)

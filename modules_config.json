@@ -1,0 +1,98 @@
+{
+    "_comment": "Configuracion de modulos de OpenEMR Lite",
+    "_schema_version": 1,
+    "modules": {
+        "core": {
+            "name": "Expediente Clinico (NOM-004)",
+            "description": "Pacientes, usuarios, autenticacion, notas clinicas SOAP, citas, recetas digitales, laboratorios, dashboard",
+            "enabled": true,
+            "required": true,
+            "blueprints": [
+                "auth",
+                "pacientes",
+                "appointments",
+                "clinical_notes",
+                "prescriptions",
+                "lab",
+                "lab_pdf",
+                "dashboard",
+                "admin",
+                "api",
+                "norma",
+                "consents",
+                "nursing",
+                "clinical_history",
+                "vaccines",
+                "pharmacy",
+                "invoices",
+                "pendientes",
+                "formatos"
+            ],
+            "models": [
+                "User",
+                "Role",
+                "Patient",
+                "Appointment",
+                "ClinicalNote",
+                "InformedConsent",
+                "NursingNote",
+                "Prescription",
+                "PrescriptionItem",
+                "LabCategory",
+                "LabTest",
+                "LabOrder",
+                "LabResult",
+                "Vaccine",
+                "PharmacyProduct",
+                "PharmacyMovement",
+                "Invoice",
+                "InvoiceItem",
+                "FacilityType",
+                "NormRequirement",
+                "ClinicalHistory",
+                "LabPDF",
+                "PatientPendiente",
+                "CIE10",
+                "Formato",
+                "Consultorio"
+            ],
+            "seed": true
+        },
+        "heridas": {
+            "name": "Cuidado Avanzado de Heridas",
+            "description": "Registro de heridas, evoluciones con fotos ANTES/DESPUES, RESVECH 2.0, reporte diario PDF",
+            "enabled": true,
+            "required": false,
+            "blueprints": [
+                "wounds",
+                "imaging"
+            ],
+            "models": [
+                "Wound",
+                "WoundEvolution",
+                "ImagingStudy"
+            ],
+            "depends_on": [
+                "core"
+            ]
+        },
+        "bariatria": {
+            "name": "Bariatria Clinica",
+            "description": "Modulo de bariatria, laboratorios especializados, graficas de evolucion, mediciones",
+            "enabled": true,
+            "required": false,
+            "blueprints": [
+                "bariatria",
+                "reportes"
+            ],
+            "models": [
+                "BariatricPatient",
+                "BariatricMeasurement",
+                "BariatricLab"
+            ],
+            "depends_on": [
+                "core"
+            ]
+        }
+    }
+}

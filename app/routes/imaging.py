@@ -63,7 +63,7 @@ def imagen_nuevo(id):
         reporte_path = ''
         filename = ''
         if file and file.filename:
-            PDF_DIR = Path(current_app.config.get('PDF_DIR', '/home/kali/Documents/misdocs/Pacientes/pdf'))
+            PDF_DIR = Path(current_app.config.get('PDF_DIR', str(Path.home() / 'Documents/my_vault/Pacientes/pdf')))
             fn = 'img_' + str(id) + '_' + datetime.now().strftime('%Y%m%d_%H%M%S') + '_' + file.filename
             img_dir = PDF_DIR / 'imagenes'
             img_dir.mkdir(exist_ok=True)

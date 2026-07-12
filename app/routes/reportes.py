@@ -4,7 +4,6 @@ from datetime import datetime, timedelta
 from pathlib import Path
 from flask import Blueprint, send_file, current_app
 from flask_login import login_required
-from weasyprint import HTML
 from app.models import Patient, Wound, Appointment, PharmacyProduct
 from app.utils import render_content
 
@@ -23,7 +22,8 @@ def reportes():
 
 
 def _make_pdf(doc, fn):
-    PDF_DIR = Path(current_app.config.get('PDF_DIR', '/home/kali/Documents/misdocs/Pacientes/pdf'))
+    from weasyprint import HTML
+    PDF_DIR = Path(current_app.config.get('PDF_DIR', str(Path.home() / 'Documents/my_vault/Pacientes/pdf')))
     os.makedirs(PDF_DIR, exist_ok=True)
     pdf_path = PDF_DIR / fn
     HTML(string=doc).write_pdf(str(pdf_path))
