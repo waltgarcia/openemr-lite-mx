@@ -1,10 +1,9 @@
 # OpenEMR Lite MX
 
 Sistema de Expediente Clínico Electrónico ligero, diseñado para consultorios médicos en México.
-Basado en OpenEMR pero mucho más fácil de instalar y configurar.
+Basado en OpenEMR pero más fácil de instalar y configurar.
 
-Desarrollado y actualizado por un médico mexicano que buscaba una solución que pudiera funcionar **offline** para consultar en consultorio o a domicilio.
-
+Desarrollado por un médico mexicano que buscaba un sistema off-line fácil de utilizar y compatible con lo dictado por la NOM004.
 ## Por qué OpenEMR Lite y no OpenEMR
 
 | Aspecto | OpenEMR | OpenEMR Lite MX |
@@ -14,7 +13,7 @@ Desarrollado y actualizado por un médico mexicano que buscaba una solución que
 | Internet | Requiere servidor siempre conectado | **Funciona 100% offline** |
 | Normativa | Enfoque general (EE.UU.) | NOM-004-SSA3-2012, CIE-10 |
 | Infraestructura | Servidor web, cron jobs, cola de mensajes | Un solo proceso Flask |
-| Complejidad | Curva de aprendizaje alta | Diseñada para el médico que no quiere perder tiempo con IT |
+| Complejidad | Curva de aprendizaje alta | Fácil de implementar|
 
 ## Instalación modular
 
@@ -30,7 +29,7 @@ Esto abre un menú interactivo donde puedes activar o desactivar módulos opcion
 |--------|-----------|-------------|
 | **core** | ✅ Siempre activo | Pacientes, citas, notas clínicas, recetas, laboratorio, dashboard — cumple NOM-004 |
 | **heridas** | ❌ Opcional | Registro de heridas, evoluciones con fotos ANTES/DESPUES, RESVECH 2.0, reporte diario en PDF |
-| **bariatria** | ❌ Opcional | Módulo de bariatría, laboratorios especializados, gráficas de evolución, mediciones GLP-1 |
+| **bariatria** | ❌ Opcional | Módulo de bariatría clínica, laboratorios iniciales, gráficas de evolución, gráficas de composición corporal, mediciones GLP-1 |
 
 También desde la terminal:
 
@@ -123,7 +122,7 @@ http://[IP-TAILSCALE]:5051
 
 ## Contacto
 
-walter.garciaortiz@gmail.com
+Comentarios, dudas o sugerencias a walter.garciaortiz@gmail.com
 
 ## Licencia
 
