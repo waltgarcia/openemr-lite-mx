@@ -5,11 +5,6 @@ Basado en OpenEMR pero mucho más fácil de instalar y configurar.
 
 Desarrollado y actualizado por un médico mexicano que buscaba una solución que pudiera funcionar **offline** para consultar en consultorio o a domicilio.
 
-![Login](screenshots/login.png)
-![Dashboard](screenshots/dashboard.png)
-![Pacientes](screenshots/pacientes.png)
-![Ficha del paciente](screenshots/paciente.png)
-
 ## Por qué OpenEMR Lite y no OpenEMR
 
 | Aspecto | OpenEMR | OpenEMR Lite MX |
