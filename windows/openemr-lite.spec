@@ -7,7 +7,8 @@ import os
 block_cipher = None
 
 # Raíz del proyecto (la carpeta que contiene app.py)
-ROOT = os.path.abspath(os.path.join(os.path.dirname(os.path.abspath(SPECPATH)), ".."))
+# SPEC = ruta completa al .spec; su dirname es la carpeta windows/; padre = raíz
+ROOT = os.path.abspath(os.path.join(os.path.dirname(os.path.abspath(SPEC)), ".."))
 
 datas = [
     # Carpetas de la aplicación (blueprints, static)
