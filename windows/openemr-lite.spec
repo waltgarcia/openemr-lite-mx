@@ -19,8 +19,8 @@ datas = [
     (os.path.join(ROOT, "seeds.py"), "."),
     (os.path.join(ROOT, "modules_config.json"), "."),
     (os.path.join(ROOT, "models.py"), "."),
-    # Instancia vacía (la BD se crea al primer arranque)
-    (os.path.join(ROOT, "instance"), "instance"),
+    # NOTA: instance/ NO se incluye (está en .gitignore y no existe en el
+    # runner). run_windows.py crea instance/ y subcarpetas al primer arranque.
 ]
 
 a = Analysis(

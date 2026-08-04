@@ -41,8 +41,12 @@ def _abrir_navegador():
 
 
 if __name__ == "__main__":
-    # Ajustar rutas a la raíz del proyecto (funciona empaquetado o en dev)
-    BASE = Path(__file__).resolve().parent
+    # En un EXE onefile, __file__ apunta a _MEIPASS (temporal, se borra al
+    # cerrar). Los datos deben vivir junto al ejecutable (sys.executable).
+    if getattr(sys, "frozen", False):
+        BASE = Path(sys.executable).resolve().parent
+    else:
+        BASE = Path(__file__).resolve().parent
     os.chdir(BASE)
     sys.path.insert(0, str(BASE))
 

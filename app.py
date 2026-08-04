@@ -40,6 +40,10 @@ except ImportError:
         HAS_CEDULA = False
 
 BASE_DIR = Path(__file__).parent
+# En un EXE onefile de PyInstaller, __file__ apunta a _MEIPASS (temporal).
+# Los datos persistentes (BD, fotos, PDFs) deben vivir junto al ejecutable.
+if getattr(sys, "frozen", False):
+    BASE_DIR = Path(sys.executable).resolve().parent
 OBSIDIAN_VAULT = Path.home() / "Documents" / "my_vault"
 PACIENTES_DIR = OBSIDIAN_VAULT / "Pacientes"
 PDF_DIR = PACIENTES_DIR / "pdf"
