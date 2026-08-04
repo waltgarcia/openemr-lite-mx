@@ -1,9 +1,12 @@
 ; OpenEMR Lite — Instalador para Windows (Inno Setup)
 ; Compilado por GitHub Actions. Instala todo en automático:
 ;  1. Copia la app (OpenEMRLite.exe + datos)
-;  2. Descarga e instala GTK3-Runtime (necesario para WeasyPrint/PDFs)
-;  3. Crea acceso directo en Escritorio + Menú Inicio
-;  4. Registra desinstalador
+;  2. Crea acceso directo en Escritorio + Menú Inicio
+;  3. Registra desinstalador
+;
+; NOTA: GTK3-Runtime (para PDFs con WeasyPrint) NO se descarga aquí por
+; simplicidad. Ver windows/README.md — se instala manualmente si se
+; necesitan PDFs en Windows.
 ;
 ; Compilar (desde GitHub Actions):
 ;   iscc.exe windows/instalador.iss
@@ -28,7 +31,6 @@ SolidCompression=yes
 WizardStyle=modern
 ArchitecturesInstallIn64BitMode=x64compatible
 PrivilegesRequired=lowest
-; Guardar datos en AppData para que sobreviva a reinstalaciones
 UsePreviousAppDir=no
 
 [Languages]
@@ -36,7 +38,6 @@ Name: "spanish"; MessagesFile: "compiler:Languages\Spanish.isl"
 
 [Tasks]
 Name: "desktopicon"; Description: "Crear acceso directo en el escritorio"; GroupDescription: "Accesos directos:"
-Name: "gtk"; Description: "Instalar GTK3-Runtime (necesario para generar PDFs)"; GroupDescription: "Componentes:"; Flags: unchecked
 
 [Files]
 ; Aplicación compilada (PyInstaller onefile) — vive en dist/ de la RAÍZ
@@ -51,56 +52,7 @@ Name: "{group}\Desinstalar {#MyAppName}"; Filename: "{uninstallexe}"
 Name: "{autodesktop}\{#MyAppName}"; Filename: "{app}\{#MyAppExeName}"; Tasks: desktopicon
 
 [Run]
-; Descargar e instalar GTK3-Runtime (WeasyPrint) si el usuario lo pidió
-Filename: "{tmp}\gtk3.exe"; Parameters: "/S"; StatusMsg: "Instalando GTK3-Runtime (para PDFs)..."; Check: NeedsGtkAndTask; AfterInstall: GtkInstalled
 Filename: "{app}\{#MyAppExeName}"; Description: "Iniciar {#MyAppName} ahora"; Flags: nowait postinstall skipifsilent
 
 [UninstallDelete]
 Type: filesandordirs; Name: "{app}\instance"
-; OJO: NO borramos AppData con los datos clínicos del usuario
-; (instance se guarda en {app} por simplicidad; en producción usar {userappdata})
-
-[Code]
-var
-  GtkOk: Boolean;
-
-function NeedsGtkAndTask: Boolean;
-begin
-  Result := WizardIsTaskSelected('gtk') and not GtkOk;
-end;
-
-procedure GtkInstalled;
-begin
-  GtkOk := True;
-end;
-
-function InitializeSetup: Boolean;
-var
-  Url, TmpFile: string;
-begin
-  Result := True;
-  // Si la tarea GTK está seleccionada, descargar el runtime antes de instalar
-  // (la descarga real se hace en el paso [Files] via DownloadTemporaryFile
-  //  definido abajo — usamos PrepareToInstall para bajar el archivo)
-end;
-
-// Descargar GTK3-Runtime en PrepareToInstall (solo si el usuario eligió la tarea)
-procedure PrepareToInstall(var NeedsRestart: Boolean);
-var
-  Url: string;
-  TmpFile: string;
-begin
-  if WizardIsTaskSelected('gtk') then
-  begin
-    Url := 'https://github.com/tschoonj/GTK-for-Windows-Runtime-Environment-Installer/releases/download/2022-01-04/gtk3-runtime-3.24.31-2022-01-04-ts-win64.exe';
-    TmpFile := ExpandConstant('{tmp}\gtk3.exe');
-    if not FileExists(TmpFile) then
-    begin
-      try
-        DownloadTemporaryFile(Url, 'gtk3.exe', '', nil);
-      except
-        MsgBox('No se pudo descargar GTK3-Runtime. Los PDFs (WeasyPrint) no funcionarán, pero el resto del sistema sí.', mbError, MB_OK);
-      end;
-    end;
-  end;
-end;
