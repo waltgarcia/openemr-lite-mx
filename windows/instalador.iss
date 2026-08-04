@@ -21,7 +21,7 @@ AppPublisher={#MyAppPublisher}
 DefaultDirName={autopf}\OpenEMR Lite
 DefaultGroupName={#MyAppName}
 DisableProgramGroupPage=yes
-OutputDir=dist-instalador
+OutputDir=..\dist-instalador
 OutputBaseFilename=OpenEMR-Lite-Setup-{#MyAppVersion}
 Compression=lzma2
 SolidCompression=yes
@@ -39,13 +39,11 @@ Name: "desktopicon"; Description: "Crear acceso directo en el escritorio"; Group
 Name: "gtk"; Description: "Instalar GTK3-Runtime (necesario para generar PDFs)"; GroupDescription: "Componentes:"; Flags: unchecked
 
 [Files]
-; Aplicación compilada (PyInstaller onefile)
-Source: "dist\OpenEMRLite.exe"; DestDir: "{app}"; Flags: ignoreversion
-; Carpeta instance vacía (la BD se crea al primer arranque)
-Source: "instance\*"; DestDir: "{app}\instance"; Flags: ignoreversion recursesubdirs createallsubdirs
-; Documentación
-Source: "README.md"; DestDir: "{app}"; Flags: ignoreversion
-Source: "LICENSE"; DestDir: "{app}"; Flags: ignoreversion
+; Aplicación compilada (PyInstaller onefile) — vive en dist/ de la RAÍZ
+Source: "..\dist\OpenEMRLite.exe"; DestDir: "{app}"; Flags: ignoreversion
+; Documentación (raíz del repo)
+Source: "..\README.md"; DestDir: "{app}"; Flags: ignoreversion
+Source: "..\LICENSE"; DestDir: "{app}"; Flags: ignoreversion
 
 [Icons]
 Name: "{group}\{#MyAppName}"; Filename: "{app}\{#MyAppExeName}"
