@@ -35,14 +35,13 @@ jobs:
       - name: Instalar Inno Setup 6
         shell: pwsh
         run: |
-          # Descargar e instalar Inno Setup 6 (compilador de instaladores)
-          $url = "https://jrsoftware.org/download.php/is.exe"
-          $installer = "$env:TEMP\innosetup.exe"
-          Invoke-WebRequest -Uri $url -OutFile $installer
-          Start-Process -FilePath $installer -ArgumentList "/VERYSILENT","/SUPPRESSMSGBOXES","/NORESTART","/SP-" -Wait
-          # Verificar que iscc esté disponible
+          # Chocolatey ya viene en los runners de GitHub — más confiable que
+          # descargar el instalador directo.
+          choco install innosetup -y --no-progress
           $iscc = Get-ChildItem "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe" -ErrorAction SilentlyContinue
+          if (-not $iscc) { $iscc = Get-ChildItem "${env:ProgramFiles}\Inno Setup 6\ISCC.exe" -ErrorAction SilentlyContinue }
           if (-not $iscc) { throw "ISCC.exe no encontrado" }
+          Write-Host "ISCC: $($iscc.FullName)"
 
       - name: Compilar instalador (Inno Setup)
         shell: pwsh
