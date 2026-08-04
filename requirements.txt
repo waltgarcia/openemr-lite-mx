@@ -2,7 +2,8 @@ flask
 flask-sqlalchemy
 flask-login
 weasyprint
-qrcode
+qrcode[pil]
 Pillow
 PyMuPDF
 requests
+matplotlib
