@@ -28,6 +28,8 @@ class User(UserMixin, db.Model):
     direccion_consultorio = db.Column(db.Text)
     role_id = db.Column(db.Integer, db.ForeignKey('roles.id'))
     role = db.relationship('Role', backref='users')
+    creado_por_id = db.Column(db.Integer, db.ForeignKey('users.id'), nullable=True)
+    creado_por = db.relationship('User', remote_side=[id], backref='personal')
     consultorio_id = db.Column(db.Integer, db.ForeignKey('consultorios.id'))
     consultorio = db.relationship('Consultorio', backref='usuarios')
     created_at = db.Column(db.DateTime, default=datetime.utcnow)

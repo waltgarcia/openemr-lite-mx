@@ -31,9 +31,14 @@ def _seed_roles(db, Role):
         ('admin', 'Administrador del sistema', ['all']),
         ('doctor', 'Médico - acceso completo a pacientes',
          ['patients.view', 'patients.edit', 'patients.create', 'notes', 'wounds', 'meds',
-          'labs.view', 'labs.create', 'prescriptions', 'vaccines', 'appointments', 'reports']),
+          'labs.view', 'labs.create', 'prescriptions', 'vaccines', 'appointments', 'reports',
+          'staff.gestionar']),
         ('enfermera', 'Enfermera - notas y heridas',
          ['patients.view', 'notes.create', 'wounds.edit', 'vaccines.create', 'appointments.view']),
+        ('asistente', 'Asistente - agenda, pacientes y notas de apoyo',
+         ['patients.view', 'patients.create', 'patients.edit',
+          'appointments.view', 'appointments.create', 'appointments.edit',
+          'notes.create', 'notes.view', 'labs.view', 'labs.create', 'reports']),
         ('paciente', 'Portal del paciente - solo lectura propia', ['portal.view']),
     ]
     for name, desc, perms in roles_data:

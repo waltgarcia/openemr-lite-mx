@@ -28,6 +28,17 @@ from models import (db, User, Role, Patient, ClinicalNote, Wound, WoundEvolution
                     FacilityType, NormRequirement, InformedConsent, NursingNote, ClinicalHistory,
                     BariatricPatient, BariatricMeasurement, BariatricLab, LabPDF, ImagingStudy, Formato, Pendiente)
 
+# Validador de cédulas profesionales (SEP) — para registro de médicos
+try:
+    from app.cedula_validator import validar_cedula
+    HAS_CEDULA = True
+except ImportError:
+    try:
+        from cedula_validator import validar_cedula
+        HAS_CEDULA = True
+    except ImportError:
+        HAS_CEDULA = False
+
 BASE_DIR = Path(__file__).parent
 OBSIDIAN_VAULT = Path.home() / "Documents" / "my_vault"
 PACIENTES_DIR = OBSIDIAN_VAULT / "Pacientes"
@@ -182,6 +193,9 @@ input,select,textarea{font-size:16px;padding:0.45rem}
 <div class="section">Normatividad</div>
 <a href="/norma">NOM-004</a>
 '''
+        if current_user.has_permission('all') or current_user.has_permission('staff.gestionar'):
+            tmpl += '<div class="section">Personal</div>\n'
+            tmpl += '<a href="/asistentes">👥 Personal</a>\n'
         if current_user.has_permission('all'):
             tmpl += '<div class="section">Sistema</div>\n'
             tmpl += '<a href="/admin/usuarios">Usuarios</a>\n'
@@ -218,7 +232,8 @@ def login():
         '<form method="POST"><label>Usuario</label><input type="text" name="username" required autofocus>'
         '<label>Contrasena</label><input type="password" name="password" required>'
         '<button type="submit" class="btn btn-primary" style="width:100%">Entrar</button></form>'
-        '<div style="text-align:center;margin-top:0.8rem;font-size:0.7rem;color:#999;">admin/admin123 . doctor/doctor123</div>'
+        '<div style="text-align:center;margin-top:0.8rem;font-size:0.7rem;color:#999;">'
+        '<a href="/registro" style="color:#D6007A">¿Eres médico? Regístrate aquí</a></div>'
         '</div></div>')
 
 @app.route("/logout")
@@ -226,6 +241,103 @@ def login():
 def logout():
     logout_user()
     return redirect(url_for('login'))
+
+# ── Registro de médico (self-service) ─────────────────────────────────────
+@app.route("/registro", methods=["GET","POST"])
+def registro():
+    if request.method == "POST":
+        username = (request.form.get('username') or '').strip()
+        nombre = (request.form.get('nombre') or '').strip()
+        cedula = (request.form.get('cedula') or '').strip()
+        telefono = (request.form.get('telefono') or '').strip()
+        email = (request.form.get('email') or '').strip()
+        password = request.form.get('password') or ''
+        password2 = request.form.get('password2') or ''
+
+        # Validaciones
+        errores = []
+        if not username or not nombre or not password:
+            errores.append("Nombre, usuario y contraseña son obligatorios.")
+        if len(password) < 6:
+            errores.append("La contraseña debe tener al menos 6 caracteres.")
+        if password != password2:
+            errores.append("Las contraseñas no coinciden.")
+        if User.query.filter_by(username=username).first():
+            errores.append("Ese nombre de usuario ya está registrado.")
+        if email and User.query.filter_by(email=email).first():
+            errores.append("Ese correo ya está registrado.")
+
+        # Verificación de cédula (SEP)
+        cedula_verificada = False
+        titulo = institucion = ''
+        if not cedula:
+            errores.append("La cédula profesional es obligatoria para médicos.")
+        elif HAS_CEDULA:
+            try:
+                resultado = validar_cedula(cedula)
+                if resultado and resultado.get("valida") and resultado.get("datos"):
+                    titulo = resultado["datos"].get("titulo") or ''
+                    institucion = resultado["datos"].get("institucion") or ''
+                    cedula_verificada = True
+                else:
+                    errores.append("La cédula no se pudo verificar en el Registro "
+                                   "Nacional de Profesionistas (SEP). Verifica el "
+                                   "número o contáctanos para activar tu cuenta.")
+            except Exception as e:
+                errores.append(f"Error al verificar la cédula: {e}")
+
+        if errores:
+            msgs = ''.join(f'<div class="alert-error">{e}</div>' for e in errores)
+            return render('<div class="login-page"><div class="login-box" style="max-width:420px">'
+                '<h1>Registro de Médico</h1>' + msgs +
+                _form_registro(username, nombre, cedula, telefono, email) + '</div></div>')
+
+        # Crear usuario con rol doctor
+        rol_doctor = Role.query.filter_by(name='doctor').first()
+        u = User(username=username, nombre=nombre, cedula=cedula,
+                 telefono=telefono, email=email or None,
+                 role_id=rol_doctor.id if rol_doctor else None,
+                 titulo_profesional=titulo or None,
+                 institucion_cedula=institucion or None,
+                 cedula_verificada=cedula_verificada,
+                 fecha_verificacion=datetime.utcnow() if cedula_verificada else None)
+        u.set_password(password)
+        db.session.add(u)
+        db.session.commit()
+        login_user(u)
+        flash('¡Cuenta creada y cédula verificada! Bienvenido(a).', 'success')
+        return redirect(url_for('dashboard'))
+    return render('<div class="login-page"><div class="login-box" style="max-width:420px">'
+        '<h1>Registro de Médico</h1>'
+        '<div class="sub">Crea tu cuenta para comenzar a usar OpenEMR Lite</div>'
+        + _form_registro('', '', '', '', '') + '</div></div>')
+
+def _form_registro(username, nombre, cedula, telefono, email):
+    return ('<form method="POST">'
+        '<label>Nombre completo</label><input name="nombre" value="' + nombre + '" required placeholder="Dr. Juan Pérez">'
+        '<label>Cédula Profesional</label><input name="cedula" id="cedula_input" value="' + cedula + '" required placeholder="12345678 (se verificará contra SEP)">'
+        '<div id="cedula_status" style="font-size:0.78rem;margin-bottom:0.5rem"></div>'
+        '<label>Teléfono</label><input name="telefono" value="' + telefono + '" placeholder="81 0000 0000">'
+        '<label>Correo (opcional)</label><input type="email" name="email" value="' + email + '" placeholder="correo@ejemplo.com">'
+        '<label>Usuario</label><input name="username" value="' + username + '" required placeholder="ej: dr.perez">'
+        '<label>Contraseña</label><input type="password" name="password" required placeholder="Mínimo 6 caracteres">'
+        '<label>Confirmar contraseña</label><input type="password" name="password2" required>'
+        '<button type="submit" class="btn btn-primary" style="width:100%">Crear cuenta</button></form>'
+        '<div style="text-align:center;margin-top:0.8rem;font-size:0.7rem;color:#999;">'
+        '<a href="/login" style="color:#D6007A">← Ya tengo cuenta</a></div>'
+        + _script_cedula())
+
+def _script_cedula():
+    return ('<script>'
+        'let t;document.getElementById("cedula_input").addEventListener("input",function(){'
+        'clearTimeout(t);var v=this.value.trim();var s=document.getElementById("cedula_status");'
+        'if(v.length<5){s.innerHTML="";return;}'
+        't=setTimeout(function(){s.innerHTML=\'<span style="color:#888">Verificando...</span>\';'
+        'fetch("/api/validar-cedula?cedula="+encodeURIComponent(v)).then(r=>r.json()).then(d=>{'
+        'if(d.valida){s.innerHTML=\'<span style="color:#2e7d32">✓ \'+d.titulo+\' - \'+d.institucion+\'</span>\';}'
+        'else{s.innerHTML=\'<span style="color:#c62828">✗ No encontrada en SEP</span>\';}})'
+        '.catch(function(){s.innerHTML=\'<span style="color:#888">No se pudo verificar</span>\';});},800);});'
+        '</script>')
 
 # ── Dashboard ──────────────────────────────────────────────────────────────
 @app.route("/")
@@ -1937,6 +2049,102 @@ def nueva_factura():
 def pagar_factura(id):
     i = Invoice.query.get_or_404(id); i.pagado = True; i.fecha_pago = date.today(); db.session.commit()
     flash('Factura pagada','success'); return redirect('/facturacion')
+
+# ── Asistentes (gestión del médico) ───────────────────────────────────────
+@app.route("/asistentes")
+@login_required
+def asistentes():
+    # Admin ve todos; doctor ve los que él creó; asistente no tiene acceso
+    if not (current_user.has_permission('all') or current_user.has_permission('staff.gestionar')):
+        flash('Sin permiso para gestionar personal', 'error')
+        return redirect(url_for('dashboard'))
+    rol_asist = Role.query.filter_by(name='asistente').first()
+    q = User.query
+    if not current_user.has_permission('all'):
+        q = q.filter_by(creado_por_id=current_user.id)
+    personal = q.order_by(User.id).all()
+    rows = ''
+    for u in personal:
+        badge = '<span class="badge badge-active">✓</span>' if u.is_active else '<span class="badge">Inactivo</span>'
+        rol = u.role.name if u.role else '—'
+        cedula = u.cedula or '—'
+        if u.cedula_verificada:
+            cedula += ' <span class="badge badge-active" title="Verificada SEP">✓SEP</span>'
+        elif u.cedula:
+            cedula += ' <span class="badge badge-pending">Pendiente</span>'
+        rows += '<tr><td>'+str(u.username)+'</td><td>'+str(u.nombre or '')+'</td>'
+        rows += '<td>'+cedula+'</td><td>'+rol+'</td><td>'+badge+'</td></tr>'
+    html = '<div class="header-bar"><h1>Personal</h1>'
+    if current_user.has_permission('all') or current_user.has_permission('staff.gestionar'):
+        html += '<a href="/asistente/nuevo" class="btn btn-primary">+ Agregar asistente</a>'
+    html += '</div>'
+    if current_user.has_permission('all'):
+        html += '<div class="card"><p style="font-size:0.82rem;color:#666">Viendo todos los usuarios (admin).</p></div>'
+    html += '<div class="card"><table><thead><tr><th>Usuario</th><th>Nombre</th><th>Cédula</th><th>Rol</th><th>Estado</th></tr></thead><tbody>'+rows+'</tbody></table></div>'
+    return render(html)
+
+@app.route("/asistente/nuevo", methods=["GET","POST"])
+@login_required
+def asistente_nuevo():
+    if not (current_user.has_permission('all') or current_user.has_permission('staff.gestionar')):
+        flash('Sin permiso para gestionar personal', 'error')
+        return redirect(url_for('dashboard'))
+    if request.method == "POST":
+        username = (request.form.get('username') or '').strip()
+        nombre = (request.form.get('nombre') or '').strip()
+        telefono = (request.form.get('telefono') or '').strip()
+        email = (request.form.get('email') or '').strip()
+        password = request.form.get('password') or ''
+        password2 = request.form.get('password2') or ''
+        rol_nombre = (request.form.get('rol') or 'asistente').strip()
+
+        errores = []
+        if not username or not nombre or not password:
+            errores.append("Nombre, usuario y contraseña son obligatorios.")
+        if len(password) < 6:
+            errores.append("La contraseña debe tener al menos 6 caracteres.")
+        if password != password2:
+            errores.append("Las contraseñas no coinciden.")
+        if User.query.filter_by(username=username).first():
+            errores.append("Ese nombre de usuario ya existe.")
+        if email and User.query.filter_by(email=email).first():
+            errores.append("Ese correo ya existe.")
+
+        # El doctor solo puede crear asistentes (no admins ni otros doctores)
+        rol = Role.query.filter_by(name=rol_nombre).first()
+        if not current_user.has_permission('all') and rol and rol.name not in ('asistente','enfermera'):
+            errores.append("Como médico solo puedes crear asistentes o enfermeras.")
+
+        if errores:
+            msgs = ''.join(f'<div class="alert-error">{e}</div>' for e in errores)
+            return render('<div class="header-bar"><h1>Agregar asistente</h1></div>'+msgs+_form_asistente(username, nombre, telefono, email, rol_nombre))
+
+        u = User(username=username, nombre=nombre, telefono=telefono,
+                 email=email or None, role_id=rol.id if rol else None)
+        u.set_password(password)
+        if hasattr(User, 'creado_por_id'):
+            u.creado_por_id = current_user.id
+        db.session.add(u)
+        db.session.commit()
+        flash('Asistente creado con éxito.', 'success')
+        return redirect(url_for('asistentes'))
+    return render('<div class="header-bar"><h1>Agregar asistente</h1></div>'+_form_asistente('','','','','asistente'))
+
+def _form_asistente(username, nombre, telefono, email, rol):
+    roles_opts = ''
+    for r in Role.query.filter(Role.name.in_(['asistente','enfermera'])).all():
+        sel = ' selected' if r.name == rol else ''
+        roles_opts += '<option value="'+r.name+'"'+sel+'>'+r.name.capitalize()+'</option>'
+    return ('<div class="card"><form method="POST"><div class="grid-2">'
+        '<div><label>Nombre completo</label><input name="nombre" value="'+nombre+'" required placeholder="Nombre del asistente"></div>'
+        '<div><label>Usuario</label><input name="username" value="'+username+'" required placeholder="ej: asistente.laura"></div>'
+        '<div><label>Rol</label><select name="rol">'+roles_opts+'</select></div>'
+        '<div><label>Teléfono</label><input name="telefono" value="'+telefono+'" placeholder="81 0000 0000"></div>'
+        '<div><label>Correo (opcional)</label><input type="email" name="email" value="'+email+'" placeholder="correo@ejemplo.com"></div>'
+        '<div><label>Contraseña</label><input type="password" name="password" required placeholder="Mínimo 6 caracteres"></div>'
+        '<div><label>Confirmar contraseña</label><input type="password" name="password2" required></div>'
+        '</div><div class="flex"><button class="btn btn-primary">Guardar</button>'
+        '<a href="/asistentes" class="btn btn-outline">Cancelar</a></div></form></div>')
 
 # ── Admin ──────────────────────────────────────────────────────────────────
 @app.route("/admin/usuarios")
