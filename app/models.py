@@ -235,7 +235,17 @@ class Wound(db.Model):
     infectada = db.Column(db.Boolean, default=False)
     descripcion = db.Column(db.Text)
     activa = db.Column(db.Boolean, default=True)
+    foto_inicial_path = db.Column(db.String(500))   # Foto de la herida al recibir al paciente (referencia inicial)
     evoluciones = db.relationship('WoundEvolution', backref='wound', lazy=True, cascade='all,delete')
+    fotos_referencia = db.relationship('ReferenciaFoto', backref='wound', lazy=True, cascade='all,delete')
+
+class ReferenciaFoto(db.Model):
+    """Fotos enviadas por el médico que refiere al paciente (antes de la primera consulta)."""
+    __tablename__ = 'referencia_fotos'
+    id = db.Column(db.Integer, primary_key=True)
+    wound_id = db.Column(db.Integer, db.ForeignKey('wounds.id'), nullable=False)
+    path = db.Column(db.String(500), nullable=False)
+    created_at = db.Column(db.DateTime, default=datetime.utcnow)
 
 class WoundEvolution(db.Model):
     __tablename__ = 'wound_evolutions'
@@ -245,9 +255,12 @@ class WoundEvolution(db.Model):
     tamano = db.Column(db.String(100))       # legacy, ej: "3x2 cm"
     exudado = db.Column(db.String(50))       # legacy: Leve/Moderado/Abundante
     color = db.Column(db.String(100))        # legacy: tejido granulacion/fibrina/etc
-    descripcion = db.Column(db.Text)
+    descripcion = db.Column(db.Text)       # Descripcion de la herida
+    manejo = db.Column(db.Text)            # Manejo realizado durante la curacion
+    plan = db.Column(db.Text)              # Plan para la siguiente curacion
     foto_path = db.Column(db.String(500))
     foto_despues_path = db.Column(db.String(500))
+    fotos = db.relationship('EvolucionFoto', backref='evolution', lazy=True, cascade='all,delete')
 
     # ── RESVECH 2.0 ─────────────────────────────────────────────────────────
     # Basado en: Restrepo-Medrano JC, et al. Gerokomos 22(4), 176-183
@@ -278,6 +291,14 @@ class WoundEvolution(db.Model):
         if t <= 10: return "Retraso en la cicatrización"
         if t <= 15: return "Deterioro significativo"
         return "Herida crítica"
+
+class EvolucionFoto(db.Model):
+    """Fotos múltiples por evolución de herida."""
+    __tablename__ = 'evolucion_fotos'
+    id = db.Column(db.Integer, primary_key=True)
+    evolution_id = db.Column(db.Integer, db.ForeignKey('wound_evolutions.id'), nullable=False)
+    path = db.Column(db.String(500), nullable=False)
+    created_at = db.Column(db.DateTime, default=datetime.utcnow)
 
 # ── Medicamentos ────────────────────────────────────────────────────────────
 class Medication(db.Model):

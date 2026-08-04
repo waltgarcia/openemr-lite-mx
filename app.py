@@ -21,7 +21,7 @@ from flask import (Flask, render_template_string, request, redirect, url_for,
                    send_file, flash, jsonify, abort, session)
 from flask_login import (LoginManager, login_user, logout_user, login_required, current_user)
 
-from models import (db, User, Role, Patient, ClinicalNote, Wound, WoundEvolution,
+from models import (db, User, Role, Patient, ClinicalNote, Wound, WoundEvolution, ReferenciaFoto, EvolucionFoto,
                     Medication, Prescription, PrescriptionItem, Appointment,
                     LabOrder, LabResult, LabCategory, LabTest,
                     Vaccine, PharmacyProduct, PharmacyMovement, Invoice, InvoiceItem, CIE10,
@@ -317,10 +317,22 @@ def nueva_herida(id):
         w = Wound(patient_id=id, tipo=request.form['tipo'], localizacion=request.form['localizacion'],
             tamano=request.form.get('tamano'), profundidad=request.form.get('profundidad'),
             exudado=request.form.get('exudado'), color=request.form.get('color'),
-            infectada='infectada' in request.form, descripción=request.form.get('descripcion'))
-        db.session.add(w); db.session.commit()
+            infectada='infectada' in request.form, descripcion=request.form.get('descripcion'))
+        db.session.add(w); db.session.flush()
+        # Fotos de referencia (enviadas por el médico que refiere)
+        fotos = request.files.getlist('fotos_referencia')
+        wound_photos = os.path.join(BASE_DIR, 'instance', 'wound_photos')
+        os.makedirs(wound_photos, exist_ok=True)
+        for f in fotos:
+            if f and f.filename:
+                ext = os.path.splitext(f.filename)[1] or '.jpg'
+                fname = f'rf{w.id}_{datetime.now().strftime("%Y%m%d_%H%M%S")}_{os.urandom(2).hex()}{ext}'
+                full_path = os.path.join(wound_photos, fname)
+                f.save(full_path)
+                db.session.add(ReferenciaFoto(wound_id=w.id, path=str(full_path)))
+        db.session.commit()
         flash('Herida registrada','success'); return redirect('/paciente/'+str(id))
-    html = '{% with messages = get_flashed_messages(with_categories=true) %}{% if messages %}{% for category, message in messages %}<div class="alert-{{category}}">{{message}}</div>{% endfor %}{% endif %}{% endwith %}<div class="header-bar"><h1>Registrar Herida - '+p.nombre+'</h1></div><div class="card"><form method="POST"><div class="grid-2">'
+    html = '{% with messages = get_flashed_messages(with_categories=true) %}{% if messages %}{% for category, message in messages %}<div class="alert-{{category}}">{{message}}</div>{% endfor %}{% endif %}{% endwith %}<div class="header-bar"><h1>Registrar Herida - '+p.nombre+'</h1></div><div class="card"><form method="POST" enctype="multipart/form-data"><div class="grid-2">'
     html += '<div><label>Tipo</label><select name="tipo" required><option>Ulcera venosa</option><option>Ulcera por presion</option><option>Ulcera arterial</option><option>Herida quirurgica</option><option>Herida traumatica</option><option>Quemadura</option><option>Ampollas</option><option>Otra</option></select></div>'
     html += '<div><label>Localización</label><input name="localizacion" required></div>'
     html += '<div><label>Tamaño</label><input name="tamano" placeholder="Ej: 3x2 cm"></div>'
@@ -328,9 +340,81 @@ def nueva_herida(id):
     html += '<div><label>Exudado</label><select name="exudado"><option value="">-</option><option>Leve</option><option>Moderado</option><option>Abundante</option></select></div>'
     html += '<div><label>Tipo de tejido prevalente</label><select name="color"><option value="">-</option><option>Tejido granulacion</option><option>Fibrina</option><option>Necrotico</option><option>Mixto</option></select></div></div>'
     html += '<div><label><input type="checkbox" name="infectada"> Infectada</label></div>'
-    html += '<div><label>Descripción</label><textarea name="descripcion"></textarea></div>'
+    html += '<div><label>Descripción de la herida</label><textarea name="descripcion" rows="3" placeholder="Aspecto, tejido, exudado, bordes..."></textarea></div>'
+    html += '<div><label>📷 Fotos de referencia (enviadas por el médico que refiere)</label><input type="file" name="fotos_referencia" accept="image/*" multiple></div>'
     html += '<div class="flex"><button class="btn btn-primary">Guardar</button><a href="/paciente/'+str(id)+'" class="btn btn-outline">Cancelar</a></div></form></div>'
     return render(html)
+
+@app.route("/herida/<int:id>/fotos-referencia", methods=["GET","POST"])
+@login_required
+def herida_fotos_referencia(id):
+    w = Wound.query.get_or_404(id)
+    if request.method == "POST":
+        fotos = request.files.getlist('fotos_referencia')
+        wound_photos = os.path.join(BASE_DIR, 'instance', 'wound_photos')
+        os.makedirs(wound_photos, exist_ok=True)
+        guardadas = 0
+        for f in fotos:
+            if f and f.filename:
+                ext = os.path.splitext(f.filename)[1] or '.jpg'
+                fname = f'rf{w.id}_{datetime.now().strftime("%Y%m%d_%H%M%S")}_{os.urandom(2).hex()}{ext}'
+                full_path = os.path.join(wound_photos, fname)
+                f.save(full_path)
+                db.session.add(ReferenciaFoto(wound_id=w.id, path=str(full_path)))
+                guardadas += 1
+        db.session.commit()
+        flash(f'{guardadas} foto(s) de referencia guardada(s)','success')
+        return redirect(f'/herida/{id}')
+    fotos_html = ''
+    for rf in w.fotos_referencia:
+        if rf.path and os.path.exists(rf.path):
+            foto_rel = rf.path.replace(str(BASE_DIR), '').lstrip('/')
+            fotos_html += f'<div style="display:inline-block;margin:0.3rem;position:relative">'
+            fotos_html += f'<a href="/{foto_rel}" target="_blank"><img src="/{foto_rel}" style="width:120px;height:90px;object-fit:cover;border-radius:6px;border:1px solid #ccc"></a>'
+            fotos_html += f'<br><a href="/herida/{id}/foto-referencia/{rf.id}/eliminar" class="btn btn-sm" style="font-size:0.6rem;color:#c62828" onclick="return confirm(\'¿Eliminar esta foto de referencia?\')">🗑️</a></div>'
+    if not fotos_html:
+        fotos_html = '<p class="empty">Sin fotos de referencia aún.</p>'
+    html = '{% with messages = get_flashed_messages(with_categories=true) %}{% if messages %}{% for category, message in messages %}<div class="alert-{{category}}">{{message}}</div>{% endfor %}{% endif %}{% endwith %}'
+    html += '<div class="header-bar"><h1>📷 Fotos de referencia - '+w.tipo+'</h1></div>'
+    html += '<div class="card"><p>Fotos enviadas por el médico que refiere al paciente, documentando el estado de la herida <strong>antes de la primera consulta</strong>.</p>'
+    html += '<h3>Fotos actuales</h3>'+fotos_html
+    html += '<hr><h3>Agregar más fotos</h3>'
+    html += '<form method="POST" enctype="multipart/form-data">'
+    html += '<div><label>Seleccionar fotos (puedes elegir varias)</label><input type="file" name="fotos_referencia" accept="image/*" multiple required></div>'
+    html += '<div class="flex" style="margin-top:1rem"><button class="btn btn-primary">Subir fotos</button>'
+    html += '<a href="/herida/'+str(id)+'" class="btn btn-outline">Volver a la herida</a></div></form></div>'
+    return render(html)
+
+@app.route("/herida/<int:id>/foto-referencia/<int:fid>/eliminar")
+@login_required
+def herida_foto_referencia_eliminar(id, fid):
+    rf = ReferenciaFoto.query.get_or_404(fid)
+    if rf.wound_id != id:
+        flash('Error: la foto no pertenece a esta herida','error')
+        return redirect(f'/herida/{id}')
+    if rf.path and os.path.exists(rf.path):
+        os.remove(rf.path)
+    db.session.delete(rf)
+    db.session.commit()
+    flash('Foto de referencia eliminada','success')
+    return redirect(f'/herida/{id}/fotos-referencia')
+
+@app.route("/herida/<int:wound_id>/evolucion-foto/<int:fid>/eliminar")
+@login_required
+def evolucion_foto_eliminar(wound_id, fid):
+    ef = EvolucionFoto.query.get_or_404(fid)
+    from flask import redirect as _red
+    # Verificar que la foto pertenece a una evolución de esta herida
+    evo = WoundEvolution.query.get_or_404(ef.evolution_id)
+    if evo.wound_id != wound_id:
+        flash('Error: la foto no pertenece a esta herida','error')
+        return _red(f'/herida/{wound_id}')
+    if ef.path and os.path.exists(ef.path):
+        os.remove(ef.path)
+    db.session.delete(ef)
+    db.session.commit()
+    flash('Foto de evolución eliminada','success')
+    return _red(f'/herida/{wound_id}')
 
 @app.route("/herida/<int:id>")
 @login_required
@@ -340,12 +424,16 @@ def ver_herida(id):
     for e in w.evoluciones:
         # Foto thumbnail
         foto_html = ''
-        if e.foto_path and os.path.exists(e.foto_path):
-            foto_rel = e.foto_path.replace(str(BASE_DIR), '').lstrip('/')
-            foto_html = f'<a href="/{foto_rel}" target="_blank"><img src="/{foto_rel}" style="width:55px;height:55px;object-fit:cover;border-radius:4px;border:1px solid #ccc" alt="Antes" title="Antes"></a>'
-        if e.foto_despues_path and os.path.exists(e.foto_despues_path):
-            foto_rel2 = e.foto_despues_path.replace(str(BASE_DIR), '').lstrip('/')
-            foto_html += f' <a href="/{foto_rel2}" target="_blank"><img src="/{foto_rel2}" style="width:55px;height:55px;object-fit:cover;border-radius:4px;border:1px solid #ccc" alt="Despues" title="Despues"></a>'
+        # Mostrar fotos legacy (backward compat)
+        for f_legacy_path, lbl in [(e.foto_path,"Antes"), (e.foto_despues_path,"Despues")]:
+            if f_legacy_path and os.path.exists(f_legacy_path):
+                foto_rel = f_legacy_path.replace(str(BASE_DIR), '').lstrip('/')
+                foto_html += f'<a href="/{foto_rel}" target="_blank"><img src="/{foto_rel}" style="width:55px;height:55px;object-fit:cover;border-radius:4px;border:1px solid #ccc" alt="{lbl}" title="{lbl}"></a> '
+        # Mostrar fotos multiples (EvolucionFoto)
+        for ef in getattr(e, 'fotos', []) or []:
+            if ef.path and os.path.exists(ef.path):
+                foto_rel = ef.path.replace(str(BASE_DIR), '').lstrip('/')
+                foto_html += f'<a href="/{foto_rel}" target="_blank"><img src="/{foto_rel}" style="width:55px;height:55px;object-fit:cover;border-radius:4px;border:1px solid #ccc" alt="Foto" title="Foto"></a> <a href="/herida/{id}/evolucion-foto/{ef.id}/eliminar" onclick="return confirm(\'Eliminar esta foto?\')" style="color:#c62828;font-size:0.6rem;text-decoration:none">✕</a> '
 
         # RESVECH badge
         resvech_badge = ''
@@ -355,25 +443,19 @@ def ver_herida(id):
             resvech_badge = f' <span style="background:{clr};color:white;padding:0.1rem 0.4rem;border-radius:4px;font-size:0.65rem;white-space:nowrap">R{e.resvech_total}</span>'
 
         # Convertir bullets a HTML
-        desc_html = e.descripcion or "-"
-        if desc_html != "-" and re.search(r'^[\s]*[\-•*]\s', desc_html, re.MULTILINE):
-            items = []
-            for line in desc_html.split('\n'):
-                line = line.strip()
-                if not line: continue
-                if re.match(r'^[\-•*]\s', line):
-                    items.append('<li>' + line[1:].strip() + '</li>')
-                else:
-                    items.append('<li>' + line + '</li>')
-            desc_html = '<ul style="margin:0;padding-left:1.1rem;font-size:0.75rem">' + ''.join(items) + '</ul>'
+        import re
+        desc_html = _bullets_to_html(e.descripcion, "-")
+        manejo_html = _bullets_to_html(e.manejo) if e.manejo else ''
+        plan_html = _bullets_to_html(e.plan) if e.plan else ''
 
         evo += f'<tr><td>{e.fecha}</td><td>{foto_html}</td><td>{e.tamano or "-"}</td>'
         evo += f'<td>{e.exudado or "-"}</td><td>{e.color or "-"}</td>'
         evo += f'<td>{resvech_badge} {desc_html}</td>'
+        evo += f'<td style="font-size:0.7rem">{manejo_html}</td><td style="font-size:0.7rem">{plan_html}</td>'
         evo += f'<td><a href="/herida/{id}/evolucion/{e.id}/editar" class="btn btn-sm btn-outline" style="font-size:0.6rem">✏️</a></td></tr>'
 
     if not evo:
-        evo = '<tr><td colspan="7" class="empty">Sin evoluciones</td></tr>'
+        evo = '<tr><td colspan="9" class="empty">Sin evoluciones</td></tr>'
 
     html = '{% with messages = get_flashed_messages(with_categories=true) %}{% if messages %}{% for category, message in messages %}<div class="alert-{{category}}">{{message}}</div>{% endfor %}{% endif %}{% endwith %}<div class="header-bar"><div><h1>'+w.tipo+'</h1><div class="sub">'+p.nombre+' '+str(p.apellidos or '')+' - '+w.localizacion+'</div></div>'
     html += '<div class="flex"><a href="/herida/'+str(w.id)+'/evolucion" class="btn btn-info">Registrar evolucion</a><a href="/paciente/'+str(p.id)+'" class="btn btn-outline"><- Paciente</a></div></div>'
@@ -415,7 +497,7 @@ def ver_herida(id):
             html += ''.join(f'<span>{e.fecha.strftime("%d/%m")}</span>' for e in evoluciones_resvech)
             html += '</div></div></div>'
 
-    html += '<div class="card"><h2>Evolución</h2><table><thead><tr><th>Fecha</th><th>Foto</th><th>Tamaño</th><th>Exudado</th><th>Tipo de tejido prevalente</th><th>RESVECH / Desc</th><th>Edit</th></tr></thead><tbody>'+evo+'</tbody></table></div>'
+    html += '<div class="card"><h2>Evolución</h2><table><thead><tr><th>Fecha</th><th>Foto</th><th>Tamaño</th><th>Exudado</th><th>Tejido</th><th>RESVECH / Desc</th><th>Manejo</th><th>Plan</th><th>Edit</th></tr></thead><tbody>'+evo+'</tbody></table></div>'
     return render(html)
 
 @app.route("/herida/<int:id>/evolucion", methods=["GET","POST"])
@@ -423,15 +505,31 @@ def ver_herida(id):
 def nueva_evolucion(id):
     w = Wound.query.get_or_404(id)
     if request.method == "POST":
+        # Guardar fotos: antes, despues, y adicionales
         foto_path = None
-        if 'foto' in request.files:
-            f = request.files['foto']
+        foto_despues_path = None
+        fotos_guardadas = []
+        def _save_foto(f, prefix):
             if f and f.filename:
                 ext = f.filename.rsplit('.', 1)[-1].lower() if '.' in f.filename else 'jpg'
-                fn = f"w{id}_{datetime.now().strftime('%Y%m%d_%H%M%S')}.{ext}"
+                ts = datetime.now().strftime('%Y%m%d_%H%M%S')
+                fn = f"{prefix}{id}_{ts}_{len(fotos_guardadas)}.{ext}"
                 full_path = WOUND_PHOTOS_DIR / fn
                 f.save(str(full_path))
-                foto_path = str(full_path)
+                fotos_guardadas.append(str(full_path))
+                return str(full_path)
+            return None
+        if 'foto_antes' in request.files:
+            for i, f in enumerate(request.files.getlist('foto_antes')):
+                fp = _save_foto(f, 'a')
+                if i == 0: foto_path = fp
+        if 'foto_despues' in request.files:
+            for i, f in enumerate(request.files.getlist('foto_despues')):
+                fp = _save_foto(f, 'd')
+                if i == 0: foto_despues_path = fp
+        if 'fotos' in request.files:
+            for f in request.files.getlist('fotos'):
+                _save_foto(f, 'w')
         fecha_str = request.form.get('fecha')
         try:
             fecha = datetime.strptime(fecha_str, '%Y-%m-%d').date() if fecha_str else date.today()
@@ -439,15 +537,17 @@ def nueva_evolucion(id):
             fecha = date.today()
         e = WoundEvolution(wound_id=id, fecha=fecha,
             tamano=request.form.get('tamano'), exudado=request.form.get('exudado'),
-            color=request.form.get('color'), descripción=request.form.get('descripcion'),
+            color=request.form.get('color'), descripcion=request.form.get('descripcion'),
+            manejo=request.form.get('manejo'), plan=request.form.get('plan'),
             foto_path=foto_path,
+            foto_despues_path=foto_despues_path,
             # RESVECH 2.0 — 6 dimensiones, total 0-34
-            resvech_dimension=request.form.get('resvech_dimension', type=int),
-            resvech_profundidad=request.form.get('resvech_profundidad', type=int),
-            resvech_bordes=request.form.get('resvech_bordes', type=int),
-            resvech_tejido=request.form.get('resvech_tejido', type=int),
-            resvech_exudado=request.form.get('resvech_exudado', type=int),
-            resvech_infeccion=request.form.get('resvech_infeccion', type=int, default=0),
+            resvech_dimension=min(max((request.form.get('resvech_dimension', type=int) or 0), 0), 6),
+            resvech_profundidad=min(max((request.form.get('resvech_profundidad', type=int) or 0), 0), 4),
+            resvech_bordes=min(max((request.form.get('resvech_bordes', type=int) or 0), 0), 4),
+            resvech_tejido=min(max((request.form.get('resvech_tejido', type=int) or 0), 0), 4),
+            resvech_exudado=min(max((request.form.get('resvech_exudado', type=int) or 0), 0), 3),
+            resvech_infeccion=min(max((request.form.get('resvech_infeccion', type=int) or 0), 0), 14),
             resvech_dimension_label=request.form.get('resvech_dimension_label'),
             resvech_profundidad_label=request.form.get('resvech_profundidad_label'),
             resvech_bordes_label=request.form.get('resvech_bordes_label'),
@@ -457,7 +557,11 @@ def nueva_evolucion(id):
         if e.tamano: w.tamano = e.tamano
         if e.exudado: w.exudado = e.exudado
         if e.color: w.color = e.color
-        db.session.add(e); db.session.commit()
+        db.session.add(e); db.session.flush()
+        # Guardar fotos adicionales como EvolucionFoto
+        for fp in fotos_guardadas:
+            db.session.add(EvolucionFoto(evolution_id=e.id, path=fp))
+        db.session.commit()
         flash('Evolucion registrada','success'); return redirect('/herida/'+str(id))
     # RESVECH 2.0 — opciones (Restrepo-Medrano et al.)
     resvech_opts_dim = ''.join(
@@ -489,7 +593,9 @@ def nueva_evolucion(id):
 <div><label>Exudado</label><select name="exudado"><option value="">-</option><option>Leve</option><option>Moderado</option><option>Abundante</option></select></div>
 <div><label>Tipo de tejido prevalente</label><select name="color"><option value="">-</option><option>Tejido granulacion</option><option>Fibrina</option><option>Necrotico</option><option>Mixto</option></select></div>
 </div>
-<div><label>Descripción</label><textarea name="descripcion"></textarea></div>
+<div><label>Descripción de la herida</label><textarea name="descripcion" rows="3" placeholder="Aspecto, tejido, exudado, bordes..."></textarea></div>
+<div><label>Manejo realizado</label><textarea name="manejo" rows="3" placeholder="Solucion, limpieza, desbridamiento, apelina, vendaje..."></textarea></div>
+<div><label>Plan</label><textarea name="plan" rows="2" placeholder="Proxima curacion, cambio de terapia, referir..."></textarea></div>
 
 <h3 style="margin-top:1rem;color:#D6007A">RESVECH 2.0 <small style="color:#888;font-weight:normal">(Restrepo-Medrano et al., Gerokomos 2011)</small></h3>
 <div class="grid-2">
@@ -526,7 +632,9 @@ def nueva_evolucion(id):
   &mdash; <span id="resvech_preview_nivel" style="color:#2e7d32">Cerca de la cicatrizacion</span>
 </div>
 
-<div><label>Foto de la herida</label><input type="file" name="foto" accept="image/*"></div>
+<div><label>📷 Fotos antes de la curación</label><input type="file" name="foto_antes" accept="image/*" multiple></div>
+<div><label>📷 Fotos después de la curación</label><input type="file" name="foto_despues" accept="image/*" multiple></div>
+<div><label>📷 Más fotos</label><input type="file" name="fotos" accept="image/*" multiple><br><small style="color:#888">Puedes seleccionar varias fotos adicionales</small></div>
 <div class="flex" style="margin-top:1rem"><button class="btn btn-primary">Guardar</button><a href="/herida/'''+str(id)+'''" class="btn btn-outline">Cancelar</a></div>
 </form></div>
 
@@ -598,15 +706,26 @@ def editar_evolucion(wound_id, evol_id):
         e.exudado = request.form.get('exudado')
         e.color = request.form.get('color')
         e.descripcion = request.form.get('descripcion')
+        e.manejo = request.form.get('manejo')
+        e.plan = request.form.get('plan')
         e.foto_path = foto_path
         e.foto_despues_path = foto_despues_path
+        # Guardar fotos nuevas como EvolucionFoto
+        if 'fotos' in request.files:
+            for f in request.files.getlist('fotos'):
+                if f and f.filename:
+                    ext = f.filename.rsplit('.', 1)[-1].lower() if '.' in f.filename else 'jpg'
+                    fn = f"e{wound_id}_{datetime.now().strftime('%Y%m%d_%H%M%S')}_{os.urandom(2).hex()}.{ext}"
+                    full_path = WOUND_PHOTOS_DIR / fn
+                    f.save(str(full_path))
+                    db.session.add(EvolucionFoto(evolution_id=e.id, path=str(full_path)))
         # RESVECH 2.0
-        e.resvech_dimension = request.form.get('resvech_dimension', type=int)
-        e.resvech_profundidad = request.form.get('resvech_profundidad', type=int)
-        e.resvech_bordes = request.form.get('resvech_bordes', type=int)
-        e.resvech_tejido = request.form.get('resvech_tejido', type=int)
-        e.resvech_exudado = request.form.get('resvech_exudado', type=int)
-        e.resvech_infeccion = request.form.get('resvech_infeccion', type=int, default=0)
+        e.resvech_dimension = min(max((request.form.get('resvech_dimension', type=int) or 0), 0), 6)
+        e.resvech_profundidad = min(max((request.form.get('resvech_profundidad', type=int) or 0), 0), 4)
+        e.resvech_bordes = min(max((request.form.get('resvech_bordes', type=int) or 0), 0), 4)
+        e.resvech_tejido = min(max((request.form.get('resvech_tejido', type=int) or 0), 0), 4)
+        e.resvech_exudado = min(max((request.form.get('resvech_exudado', type=int) or 0), 0), 3)
+        e.resvech_infeccion = min(max((request.form.get('resvech_infeccion', type=int) or 0), 0), 14)
         e.resvech_dimension_label = request.form.get('resvech_dimension_label')
         e.resvech_profundidad_label = request.form.get('resvech_profundidad_label')
         e.resvech_bordes_label = request.form.get('resvech_bordes_label')
@@ -653,7 +772,9 @@ def editar_evolucion(wound_id, evol_id):
 <div><label>Exudado</label><select name="exudado"><option value="">-</option><option'''+(' selected' if e.exudado=='Leve' else '')+'''">Leve</option><option'''+(' selected' if e.exudado=='Moderado' else '')+'''">Moderado</option><option'''+(' selected' if e.exudado=='Abundante' else '')+'''">Abundante</option></select></div>
 <div><label>Tipo de tejido prevalente</label><select name="color"><option value="">-</option><option value="Tejido granulacion"'''+(' selected' if e.color=='Tejido granulacion' else '')+'''">Tejido granulacion</option><option value="Fibrina"'''+(' selected' if e.color=='Fibrina' else '')+'''">Fibrina</option><option value="Necrotico"'''+(' selected' if e.color=='Necrotico' else '')+'''">Necrotico</option><option value="Mixto"'''+(' selected' if e.color=='Mixto' else '')+'''">Mixto</option></select></div>
 </div>
-<div><label>Descripción</label><textarea name="descripcion">'''+str(e.descripcion or '')+'''</textarea></div>
+<div><label>Descripción de la herida</label><textarea name="descripcion" rows="3" placeholder="Aspecto, tejido, exudado, bordes...">'''+str(e.descripcion or '')+'''</textarea></div>
+<div><label>Manejo realizado</label><textarea name="manejo" rows="3" placeholder="Solucion, limpieza, desbridamiento, apelina, vendaje...">'''+str(e.manejo or '')+'''</textarea></div>
+<div><label>Plan</label><textarea name="plan" rows="2" placeholder="Proxima curacion, cambio de terapia, referir...">'''+str(e.plan or '')+'''</textarea></div>
 
 <h3 style="margin-top:1rem;color:#D6007A">📊 RESVECH 2.0 <small>(Restrepo-Medrano et al., 2011)</small></h3>
 <div class="grid-2">
@@ -671,6 +792,11 @@ def editar_evolucion(wound_id, evol_id):
   — <span id="resvech_preview_nivel" style="color:'''+('#2e7d32' if e.resvech_total<=5 else '#f57f17' if e.resvech_total<=10 else '#e65100' if e.resvech_total<=15 else '#c62828')+'''">'''+str(e.resvech_nivel)+'''</span>
 </div>
 <div><label>📷 Foto (dejar vacio para mantener actual)</label><input type="file" name="foto" accept="image/*"></div>
+<div><label>Agregar mas fotos</label><input type="file" name="fotos" accept="image/*" multiple><br><small style="color:#888">Selecciona varias fotos para agregar</small></div>'''+(
+    '<div style="margin-top:0.3rem"><strong>Fotos actuales:</strong><div style="display:flex;flex-wrap:wrap;gap:4px;margin-top:4px">'+
+    ''.join(f'<a href="/{ef.path.replace(str(BASE_DIR),"").lstrip("/")}" target="_blank"><img src="/{ef.path.replace(str(BASE_DIR),"").lstrip("/")}" style="width:64px;height:64px;object-fit:cover;border-radius:4px;border:1px solid #ccc" alt="Foto"></a>' for ef in (getattr(e,"fotos",[]) or []))
+    +'</div></div>' if (getattr(e,"fotos",[]) or []) else ''
+)+'''
 <div class="flex" style="margin-top:1rem"><button class="btn btn-primary">Guardar Cambios</button><a href="/herida/'''+str(wound_id)+'''" class="btn btn-outline">Cancelar</a></div>
 </form></div>
 
@@ -809,8 +935,15 @@ def ver_paciente(id):
     wh = ''
     for w in p.wounds:
         if w.activa:
+            # Foto de referencia thumbnail (primera foto si existe)
+            foto_ref_thumb = ''
+            if w.fotos_referencia:
+                rf = w.fotos_referencia[0]
+                if rf.path and os.path.exists(rf.path):
+                    foto_rel = rf.path.replace(str(BASE_DIR), '').lstrip('/')
+                    foto_ref_thumb = f'<a href="/{foto_rel}" target="_blank"><img src="/{foto_rel}" style="width:40px;height:40px;object-fit:cover;border-radius:4px;border:1px solid #ccc;vertical-align:middle;margin-right:0.3rem" title="Foto de referencia"></a>'
             wh += '<div style="border:1px solid #eee;border-radius:8px;padding:0.8rem;margin-bottom:0.5rem">'
-            wh += '<strong>' + str(w.tipo) + '</strong> - ' + str(w.localizacion)
+            wh += foto_ref_thumb + '<strong>' + str(w.tipo) + '</strong> - ' + str(w.localizacion)
             wh += ' <span style="color:#888;font-size:0.8rem">[' + str(w.tamano or '-') + ']</span>'
             wh += '<br><a href="/herida/' + str(w.id) + '" class="btn btn-sm btn-outline">Ver evolucion</a></div>'
     if not wh:
@@ -1062,7 +1195,7 @@ def agregar_pendiente(patient_id):
     p = Patient.query.get_or_404(patient_id)
     pe = Pendiente(
         patient_id=patient_id,
-        descripción=request.form.get("descripcion", "").strip(),
+        descripcion=request.form.get("descripcion", "").strip(),
         tipo=request.form.get("tipo", "Otro"),
         prioridad=request.form.get("prioridad", "Normal"),
         fecha_limite=datetime.strptime(request.form["fecha_limite"], "%Y-%m-%d").date() if request.form.get("fecha_limite") else None,
@@ -1781,7 +1914,7 @@ def nueva_factura():
                 cant = int(request.form.get('cant_'+str(i),1))
                 pu = float(request.form.get('pu_'+str(i),0))
                 imp = cant * pu
-                db.session.add(InvoiceItem(invoice_id=inv.id, descripción=desc, cantidad=cant, precio_unitario=pu, importe=imp))
+                db.session.add(InvoiceItem(invoice_id=inv.id, descripcion=desc, cantidad=cant, precio_unitario=pu, importe=imp))
                 total += imp
         inv.subtotal = total; inv.total = total - inv.descuento
         db.session.commit()
@@ -2006,6 +2139,28 @@ def _sig_card(p):
     sv += '<div><label>Peso (kg)</label><input name="peso" value="'+str(p.get('peso','') or '')+'" placeholder="70"></div></div></div>'
     return sv
 
+
+def _photo_div(b64):
+    '''Return a photo container div with embedded image.'''
+    return '<div class="photos-container"><div class="photo-fill"><img src="' + b64 + '"></div></div>'
+
+def _bullets_to_html(text, fallback=''):
+    """Convierte texto con guiones a <ul><li> HTML."""
+    if not text:
+        return fallback
+    import re
+    if re.search(r'^\s*[\-•*]\s', text, re.MULTILINE):
+        items = []
+        for line in text.split('\n'):
+            line = line.strip()
+            if not line: continue
+            if re.match(r'^[\-•*]\s', line):
+                items.append('<li>' + line[1:].strip() + '</li>')
+            else:
+                items.append('<li>' + line + '</li>')
+        return '<ul style="margin:0.3rem 0;padding-left:1.2rem">' + ''.join(items) + '</ul>'
+    return text.replace('\n', '<br>')
+
 @app.route("/paciente/<int:id>/nota-urgencias", methods=["GET","POST"])
 @login_required
 def nota_urgencias(id):
@@ -2135,6 +2290,12 @@ def reporte_diario(id):
         if evo and evo.foto_despues_path and os.path.exists(evo.foto_despues_path):
             foto_rel2 = evo.foto_despues_path.replace(str(BASE_DIR), '').lstrip('/')
             foto_html += f'<div style="text-align:center;margin:0.3rem 0"><a href="/{foto_rel2}" target="_blank"><img src="/{foto_rel2}" style="max-width:280px;max-height:160px;border-radius:6px;border:1px solid #ddd" alt="Despues"></a><div style="font-size:7pt;color:#888">DESPUES</div></div>'
+        # Fotos adicionales (EvolucionFoto)
+        if evo:
+            for ef in getattr(evo, 'fotos', []) or []:
+                if ef.path and os.path.exists(ef.path):
+                    foto_rel3 = ef.path.replace(str(BASE_DIR), '').lstrip('/')
+                    foto_html += f'<div style="text-align:center;margin:0.3rem 0"><a href="/{foto_rel3}" target="_blank"><img src="/{foto_rel3}" style="max-width:280px;max-height:160px;border-radius:6px;border:1px solid #ddd" alt="Foto"></a></div>'
 
         # RESVECH individual por herida (no se suman entre heridas)
         r_badge = ''
@@ -2153,33 +2314,22 @@ def reporte_diario(id):
 
         estado = '<span style="color:#2e7d32">Activa</span>' if w.activa else '<span style="color:#999">Inactiva</span>'
         fecha_evo = f' ({evo.fecha})' if evo else ''
-        desc_raw = evo.descripcion if evo and evo.descripcion else 'Sin registro de evolucion hoy'
-        # Convertir bullets a HTML si el texto tiene lineas que empiezan con -
-        import re
-        if re.search(r'^\s*[\-•*]\s', desc_raw, re.MULTILINE):
-            items = []
-            for line in desc_raw.split('\n'):
-                line = line.strip()
-                if not line:
-                    continue
-                if re.match(r'^[\-•*]\s', line):
-                    items.append('<li>' + line[1:].strip() + '</li>')
-                else:
-                    items.append('<li>' + line + '</li>')
-            desc = '<ul style="margin:0.3rem 0;padding-left:1.2rem">' + ''.join(items) + '</ul>'
-        else:
-            desc = desc_raw
+        desc = _bullets_to_html(evo.descripcion, 'Sin registro de evolucion hoy') if evo else 'Sin evolucion'
+        manejo_html = _bullets_to_html(evo.manejo, 'Sin registro') if evo else ''
+        plan_html = _bullets_to_html(evo.plan, 'Sin registro') if evo else ''
         tamano = evo.tamano if evo else (w.tamano or '-')
-
         secciones += f'''
 <div class="r-wound">
   <div class="r-wound-header">
     <h3>{w.tipo} — {w.localizacion}</h3>
     {r_badge}
-  </div>
+  </div>'''
+        secciones += f'''
   <div class="r-meta"><strong>Estado:</strong> {estado} — <strong>Tamaño:</strong> {tamano}</div>
   {r_detail if r_badge else '<p style="color:#888;font-size:9pt">Sin evaluación RESVECH</p>'}
   <div class="r-evo">{"<strong>Evolucion" + fecha_evo + ":</strong> " + desc if not 'ul' in desc else "<strong>Evolucion" + fecha_evo + ":</strong>" + desc}</div>
+  <div class="r-evo" style="margin-top:2px"><strong>Manejo:</strong> {manejo_html}</div>
+  <div class="r-evo"><strong>Plan:</strong> {plan_html}</div>
   {foto_html}
 </div>'''
 
@@ -2270,27 +2420,27 @@ def reporte_diario_pdf(id):
             evo = WoundEvolution.query.filter_by(wound_id=w.id).order_by(WoundEvolution.fecha.desc()).first()
 
         img_b64 = ''
-        fotos_html_extra = ''
-        if evo and evo.foto_path and os.path.exists(evo.foto_path):
-            try:
-                with open(evo.foto_path, 'rb') as imgf:
-                    raw = imgf.read()
-                    ext = os.path.splitext(evo.foto_path)[1].lower()
-                    mime = 'image/png' if ext == '.png' else 'image/jpeg'
-                    img_b64 = f'data:{mime};base64,{base64.b64encode(raw).decode()}'
-            except Exception:
-                pass
-        if evo and evo.foto_despues_path and os.path.exists(evo.foto_despues_path):
-            try:
-                with open(evo.foto_despues_path, 'rb') as imgf2:
-                    raw2 = imgf2.read()
-                    ext2 = os.path.splitext(evo.foto_despues_path)[1].lower()
-                    mime2 = 'image/png' if ext2 == '.png' else 'image/jpeg'
-                    img2_b64 = f'data:{mime2};base64,{base64.b64encode(raw2).decode()}'
-                    fotos_html_extra = f"""<div class='photo-section' style=background-image:url({img2_b64})></div>"""
-            except Exception:
-                pass
-
+        # Buscar primera foto disponible: foto_path -> foto_despues -> EvolucionFoto
+        fotos_candidatas = []
+        if evo and evo.foto_path:
+            fotos_candidatas.append(evo.foto_path)
+        if evo and evo.foto_despues_path:
+            fotos_candidatas.append(evo.foto_despues_path)
+        if evo:
+            for ef in getattr(evo, 'fotos', []) or []:
+                if ef.path:
+                    fotos_candidatas.append(ef.path)
+        for fp in fotos_candidatas:
+            if os.path.exists(fp):
+                try:
+                    with open(fp, 'rb') as imgf:
+                        raw = imgf.read()
+                        ext = os.path.splitext(fp)[1].lower()
+                        mime = 'image/png' if ext == '.png' else 'image/jpeg'
+                        img_b64 = f'data:{mime};base64,{base64.b64encode(raw).decode()}'
+                        break
+                except Exception:
+                    continue
         resvech_html = ''
         if evo and evo.resvech_dimension is not None:
             total = evo.resvech_total or 0
@@ -2313,20 +2463,9 @@ def reporte_diario_pdf(id):
                 </div>
             </div>'''
 
-        desc_raw = evo.descripcion if evo and evo.descripcion else 'Sin registro de evolucion'
-        import re
-        if re.search(r'^\s*[\-•*]\s', desc_raw, re.MULTILINE):
-            items = []
-            for line in desc_raw.split('\n'):
-                line = line.strip()
-                if not line: continue
-                if re.match(r'^[\-•*]\s', line):
-                    items.append('<li>' + line[1:].strip() + '</li>')
-                else:
-                    items.append('<li>' + line + '</li>')
-            desc_html = '<ul>' + ''.join(items) + '</ul>'
-        else:
-            desc_html = desc_raw.replace('\n', '<br>')
+        desc_html = _bullets_to_html(evo.descripcion, 'Sin registro de evolucion') if evo else 'Sin evolucion'
+        manejo_pdf = _bullets_to_html(evo.manejo, 'Sin registro') if evo else ''
+        plan_pdf = _bullets_to_html(evo.plan, 'Sin registro') if evo else ''
 
         tamano = evo.tamano if evo else (w.tamano or '-')
 
@@ -2343,16 +2482,60 @@ def reporte_diario_pdf(id):
             <div class="page-body">
                 <div class="wound-section">
                     <div class="wound-title"><span class="wound-icon">●</span> {w.tipo} — {w.localizacion} <span class="wound-status {"active" if w.activa else "inactive"}">{"Activa" if w.activa else "Inactiva"}</span></div>
-                    <div class="wound-meta"><strong>Tamaño:</strong> {tamano}</div>
+                    <div class="wound-meta"><strong>Tamaño:</strong> {tamano}</div>'''
+        paginas_html += f'''
                     {resvech_html}
                     <div class="evo-section">
                         <div class="evo-label">Evolucion{" (" + str(evo.fecha) + ")" if evo else ""}:</div>
                         <div class="evo-text">{desc_html}</div>
                     </div>
+                    <div class="evo-section" style="margin-top:2px">
+                        <div class="evo-label">Manejo:</div>
+                        <div class="evo-text">{manejo_pdf}</div>
+                    </div>
+                    <div class="evo-section">
+                        <div class="evo-label">Plan:</div>
+                        <div class="evo-text">{plan_pdf}</div>
+                    </div>
                 </div>
-                {("<div class='photos-container'>" + ("<div class='photo-section' style=background-image:url(" + img_b64 + ")></div>" if img_b64 else "") + fotos_html_extra + "</div>") if (img_b64 or fotos_html_extra) else ""}
+                {("<div style='text-align:center;font-size:7.5pt;color:#D6007A;padding:2px 0;font-weight:bold'>Antes de la curación</div><div class='photos-container'><div class='photo-section' style='background-image:url(" + img_b64 + ")'></div></div>") if img_b64 else ""}
             </div>
         </div>'''
+        # Paginas extra: una foto por pagina (foto_despues + EvolucionFoto)
+        fotos_extra = []
+        if evo and evo.foto_despues_path and os.path.exists(evo.foto_despues_path):
+            fotos_extra.append(evo.foto_despues_path)
+        if evo:
+            for ef in getattr(evo, 'fotos', []) or []:
+                if ef.path and os.path.exists(ef.path):
+                    fotos_extra.append(ef.path)
+        for fp in fotos_extra:
+            try:
+                with open(fp, 'rb') as imgf:
+                    raw = imgf.read()
+                    ext = os.path.splitext(fp)[1].lower()
+                    mime = 'image/png' if ext == '.png' else 'image/jpeg'
+                    fe_b64 = f'data:{mime};base64,{base64.b64encode(raw).decode()}'
+                    # Determinar etiqueta segun el path
+                    lbl = 'Foto adicional'
+                    if evo and fp == evo.foto_path:
+                        lbl = 'Antes de la curación'
+                    elif evo and fp == evo.foto_despues_path:
+                        lbl = 'Después de la curación'
+                    elif os.path.basename(fp).startswith('a'):
+                        lbl = 'Antes de la curación'
+                    elif os.path.basename(fp).startswith('d'):
+                        lbl = 'Después de la curación'
+                    paginas_html += f'''
+        <div class="page page-wound">
+            <div class="magenta-bar"></div>
+            <div style="text-align:center;font-size:8pt;color:#D6007A;padding:4px 0;font-weight:bold">{lbl}</div>
+            <div class="page-body">
+                <div class='photo-section' style='background-image:url({fe_b64})'></div>
+            </div>
+        </div>'''
+            except Exception:
+                pass
 
     paginas_html += f'''
     <div class="page last-page">
@@ -2382,8 +2565,10 @@ def reporte_diario_pdf(id):
     * {{ margin:0; padding:0; box-sizing:border-box; }}
     body {{ font-family:Helvetica,Arial,sans-serif; color:#222; background:white; }}
     .page {{ page-break-after:always; }}
-    .page-wound {{ display:flex; flex-direction:column; min-height:9.6in; }}
+    .page-wound {{ display:flex; flex-direction:column; height:9.6in; }}
     .page-body {{ flex:1; display:flex; flex-direction:column; }}
+    .photos-container {{ flex:1; display:flex; flex-direction:column; min-height:0; }}
+    .photo-section {{ flex:1; background-size:contain; background-repeat:no-repeat; background-position:center; }}
     .magenta-bar {{ background:#D6007A; height:3px; margin-bottom:8px; }}
     .header-content {{ display:flex; justify-content:space-between; align-items:flex-start; margin-bottom:14px; }}
     .patient-name {{ font-size:13pt; font-weight:bold; color:#0d3b66; }}
@@ -2435,10 +2620,74 @@ def reporte_diario_pdf(id):
         return redirect(f'/paciente/{id}/reporte-diario?fecha={hoy}&lugar={lugar}')
 
 
+def _form_cura_heridas_app(p):
+    """Formulario de curacion de heridas para app.py (inline, sin depender del blueprint)."""
+    id = p.id
+    if request.method == "POST":
+        wounds_data = []
+        for key, val in request.form.items():
+            if key.startswith('wound_aspect_'):
+                wid = key.replace('wound_aspect_', '')
+                wounds_data.append({
+                    'wound_id': int(wid),
+                    'aspecto': val,
+                    'curacion': request.form.get('wound_curacion_' + wid, ''),
+                    'plan_herida': request.form.get('wound_plan_' + wid, ''),
+                })
+        n = ClinicalNote(patient_id=id, nota_type='cura_heridas',
+                         wound_data=json.dumps(wounds_data, ensure_ascii=False),
+                         cura_materiales=request.form.get('cura_materiales'),
+                         plan=request.form.get('plan_general'),
+                         doctor=request.form.get('doctor', current_user.nombre),
+                         lugar=request.form.get('lugar'),
+                         cie10_codes=','.join(request.form.getlist('cie10_codes')))
+        db.session.add(n)
+        db.session.commit()
+        flash('Nota de Curacion de Heridas guardada', 'success')
+        return redirect('/paciente/' + str(id))
+
+    active_wounds = Wound.query.filter_by(patient_id=id, activa=True).all()
+    if not active_wounds:
+        active_wounds = Wound.query.filter_by(patient_id=id).all()
+    if not active_wounds:
+        flash('Este paciente no tiene heridas. Registre una primero.', 'warning')
+        return redirect('/paciente/' + str(id))
+
+    html = '{% with messages = get_flashed_messages(with_categories=true) %}{% if messages %}{% for category, message in messages %}<div class="alert-{{category}}">{{message}}</div>{% endfor %}{% endif %}{% endwith %}'
+    html += '<div class="header-bar"><h1>Nota de Heridas - Curacion</h1><div class="sub">' + p.nombre + ' ' + str(p.apellidos or '') + '</div></div>'
+    html += '<form method="POST"><input type="hidden" name="tipo_nota" value="heridas">'
+
+    for w in active_wounds:
+        html += '<div class="card" style="border-left:4px solid #e65100">'
+        html += '<h3>' + str(w.tipo) + ' - ' + str(w.localizacion) + ' <span style="font-weight:normal;font-size:0.85rem;color:#888">[' + str(w.tamano or '-') + ']</span></h3>'
+        html += '<div><label>Aspecto de la herida (como se veia)</label>'
+        html += '<textarea name="wound_aspect_' + str(w.id) + '" rows="3" placeholder="Tejido, exudado, color, tamano, bordes..."></textarea></div>'
+        html += '<div><label>Curacion realizada (materiales, tecnicas)</label>'
+        html += '<textarea name="wound_curacion_' + str(w.id) + '" rows="3" placeholder="Solucion, gasa, apelina, vendaje..."></textarea></div>'
+        html += '<div><label>Plan para esta lesion</label>'
+        html += '<textarea name="wound_plan_' + str(w.id) + '" rows="2" placeholder="Continuar curaciones, cambio de terapia, referir..."></textarea></div>'
+        html += '</div>'
+
+    html += '<div class="card">'
+    html += '<div><label>Materiales generales utilizados</label>'
+    html += '<textarea name="cura_materiales" rows="3" placeholder="Lista de materiales usados en la curacion..."></textarea></div>'
+    html += '<div><label>Plan general / observaciones</label>'
+    html += '<textarea name="plan_general" rows="3" placeholder="Plan general, indicaciones, nota evolutiva..."></textarea></div>'
+    html += '<div><label>CIE-10</label><select name="cie10_codes" multiple size="3">' + _cie_opts() + '</select></div>'
+    html += '<div class="grid-2" style="margin-top:1rem"><div><label>Medico</label><input name="doctor" value="' + current_user.nombre + '"></div>'
+    html += '<div><label>Lugar</label><input name="lugar" placeholder="Servicio / Area"></div></div>'
+    html += '<div class="flex" style="margin-top:1rem"><button class="btn btn-primary">Guardar</button>'
+    html += '<a href="/paciente/' + str(id) + '" class="btn btn-outline">Cancelar</a></div></div></form>'
+    return render(html, 'Nota de Curacion de Heridas')
+
 @app.route("/paciente/<int:id>/nota-evolucion", methods=["GET","POST"])
 @login_required
 def nota_evolucion(id):
     p = Patient.query.get_or_404(id)
+    # Si es tipo=heridas, usar formulario de curacion de heridas
+    tipo = request.args.get('tipo') or request.form.get('tipo_nota')
+    if tipo == 'heridas':
+        return _form_cura_heridas_app(p)
     if request.method == "POST":
         n = ClinicalNote(patient_id=id, nota_type='evolucion',
             subjetivo=request.form.get('evolucion'), objetivo=request.form.get('exploracion'),
@@ -2641,7 +2890,7 @@ def consentimiento(id):
     tipo_opts = ''.join('<option>'+t+'</option>' for t in tipos)
     if request.method == "POST":
         c = InformedConsent(patient_id=id, tipo_procedimiento=request.form.get('tipo_procedimiento'),
-            descripción=request.form.get('descripcion'), riesgos=request.form.get('riesgos'),
+            descripcion=request.form.get('descripcion'), riesgos=request.form.get('riesgos'),
             beneficios=request.form.get('beneficios'), alternativas=request.form.get('alternativas'),
             medico=request.form.get('medico'), cedula_medico=request.form.get('cedula_medico'),
             testigo=request.form.get('testigo'), firmado=request.form.get('firmado')=='on',
@@ -2979,9 +3228,9 @@ def bariatria_nuevo():
     opts = ''.join('<option value="'+str(p.id)+'">'+str(p.nombre)+' '+str(p.apellidos or '')+'</option>' for p in Patient.query.order_by(Patient.nombre).all())
     if request.method == "POST":
         bp = BariatricPatient(patient_id=request.form['patient_id'],
-            peso_inicial=float(request.form.get('peso_inicial',0) or 0),
-            peso_objetivo=float(request.form.get('peso_objetivo',0) or 0),
-            talla=float(request.form.get('talla',0) or 0),
+            peso_inicial=min(max(float(request.form.get('peso_inicial',0) or 0), 20), 500),
+            peso_objetivo=min(max(float(request.form.get('peso_objetivo',0) or 0), 20), 500),
+            talla=min(max(float(request.form.get('talla',0) or 0), 0.5), 2.5),
             imc_inicial=float(request.form.get('imc_inicial',0) or 0),
             circunferencia_cintura=float(request.form.get('circunferencia_cintura',0) or 0),
             medicamento=request.form.get('medicamento'),
@@ -3469,7 +3718,7 @@ def bariatria_medir(bpid):
     if request.method == "POST":
         m = BariatricMeasurement(bariatric_id=bpid,
             fecha=datetime.strptime(request.form['fecha'],'%Y-%m-%d') if request.form.get('fecha') else date.today(),
-            peso=float(request.form.get('peso',0)), imc=float(request.form.get('imc',0) or 0),
+            peso=min(max(float(request.form.get('peso',0) or 0), 20), 500), imc=min(max(float(request.form.get('imc',0) or 0), 0), 100),
             circunferencia_cintura=float(request.form.get('circunferencia_cintura',0) or 0),
             presion_arterial=request.form.get('presion_arterial'),
             # Bioimpedancia
@@ -3556,9 +3805,9 @@ def bariatria_editar(bpid):
         bp.dosis_inicial = request.form.get('dosis_inicial')
         bp.dosis_actual = request.form.get('dosis_actual')
         bp.frecuencia = request.form.get('frecuencia')
-        bp.peso_inicial = float(request.form.get('peso_inicial',0) or 0)
-        bp.peso_objetivo = float(request.form.get('peso_objetivo',0) or 0)
-        bp.talla = float(request.form.get('talla',0) or 0)
+        bp.peso_inicial = min(max(float(request.form.get('peso_inicial',0) or 0), 20), 500)
+        bp.peso_objetivo = min(max(float(request.form.get('peso_objetivo',0) or 0), 20), 500)
+        bp.talla = min(max(float(request.form.get('talla',0) or 0), 0.5), 2.5)
         bp.imc_inicial = float(request.form.get('imc_inicial',0) or 0)
         bp.circunferencia_cintura = float(request.form.get('circunferencia_cintura',0) or 0)
         bp.diabetes = request.form.get('diabetes')=='on'
