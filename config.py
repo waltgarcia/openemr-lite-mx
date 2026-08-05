@@ -1,4 +1,4 @@
-"""Configuración de OpenEMR Lite"""
+"""Configuración de Integral Health"""
 import os
 from pathlib import Path
 

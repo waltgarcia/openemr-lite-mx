@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""OpenEMR Lite v2.0 - Sistema Clinico completo"""
+"""Integral Health v2.0 - Sistema Clinico completo"""
 import os, re, json, base64, io, math, sys
 from datetime import datetime, date, timedelta
 from pathlib import Path
@@ -87,7 +87,7 @@ def require_permission(perm):
     return decorator
 
 # ── Template rendering ────────────────────────────────────────────────────
-def render(content_block, title="OpenEMR Lite"):
+def render(content_block, title="Integral Health"):
     tmpl = '''<!DOCTYPE html>
 <html lang="es">
 <head>
@@ -226,13 +226,13 @@ def login():
         if user and user.check_password(request.form['password']):
             login_user(user)
             return redirect(url_for('dashboard'))
-        return render('<div class="login-page"><div class="login-box"><h1>OpenEMR Lite</h1>'
+        return render('<div class="login-page"><div class="login-box"><h1>Integral Health</h1>'
             '<div class="sub">Usuario o contrasena incorrectos</div>'
             '<form method="POST"><label>Usuario</label><input type="text" name="username" required>'
             '<label>Contrasena</label><input type="password" name="password" required>'
             '<button type="submit" class="btn btn-primary" style="width:100%">Entrar</button></form></div></div>')
     return render('<div class="login-page"><div class="login-box">'
-        '<h1>OpenEMR Lite</h1><div class="sub">Sistema de Expediente Clinico v2.0</div>'
+        '<h1>Integral Health</h1><div class="sub">Sistema de Expediente Clinico v2.0</div>'
         '<form method="POST"><label>Usuario</label><input type="text" name="username" required autofocus>'
         '<label>Contrasena</label><input type="password" name="password" required>'
         '<button type="submit" class="btn btn-primary" style="width:100%">Entrar</button></form>'
@@ -313,7 +313,7 @@ def registro():
         return redirect(url_for('dashboard'))
     return render('<div class="login-page"><div class="login-box" style="max-width:420px">'
         '<h1>Registro de Médico</h1>'
-        '<div class="sub">Crea tu cuenta para comenzar a usar OpenEMR Lite</div>'
+        '<div class="sub">Crea tu cuenta para comenzar a usar Integral Health</div>'
         + _form_registro('', '', '', '', '') + '</div></div>')
 
 def _form_registro(username, nombre, cedula, telefono, email):
@@ -1847,7 +1847,7 @@ td{padding:0.2rem;border-bottom:1px solid #eee}
     html += '<p><span class="label">Emision:</span> '+r.created_at.strftime('%d/%m/%Y')+' | <span class="label">Valida hasta:</span> '+str(r.valida_hasta or 'Indefinido')+'</p>'
     if items:
         html += '<table><thead><tr><th>Medicamento</th><th>Dosis</th><th>Frec</th><th>Via</th><th>Dur</th></tr></thead><tbody>'+items+'</tbody></table>'
-    html += '<div class="footer">Validado por OpenEMR Lite</div></div></body></html>'
+    html += '<div class="footer">Validado por Integral Health</div></div></body></html>'
     return html
 
 # ── WhatsApp share ──────────────────────────────────────────────────────────
@@ -2477,7 +2477,7 @@ def norma_resumen():
     content = '{% with messages = get_flashed_messages(with_categories=true) %}{% if messages %}{% for category, message in messages %}<div class="alert-{{category}}">{{message}}</div>{% endfor %}{% endif %}{% endwith %}<div class="header-bar"><h1>NOM-004-SSA3-2012</h1><div class="sub">Del expediente clínico — '+str(total_reqs)+' requisitos en total</div></div>'
     content += _norma_nav('resumen')
     content += cards
-    return render(content, 'NOM-004 - OpenEMR Lite')
+    return render(content, 'NOM-004 - Integral Health')
 
 @app.route("/norma/<type_code>")
 @login_required
@@ -5071,7 +5071,7 @@ def tarjeta_emergencia(id):
     return render(html, f"Tarjeta Emergencia - {nombre}")
 
 if __name__ == "__main__":
-    print("OpenEMR Lite v2.0 - Completo")
+    print("Integral Health v2.0 - Completo")
     print("http://0.0.0.0:5051")
     print("admin/admin123 - doctor/doctor123")
     app.run(host="0.0.0.0", port=5051, debug=True)

@@ -1,4 +1,4 @@
-"""Modelos completos de OpenEMR Lite""" 
+"""Modelos completos de Integral Health""" 
 from datetime import datetime, date
 from flask_sqlalchemy import SQLAlchemy
 from flask_login import UserMixin

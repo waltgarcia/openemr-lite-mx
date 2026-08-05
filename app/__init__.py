@@ -1,4 +1,4 @@
-"""OpenEMR Lite - App Factory con soporte de modulos"""
+"""Integral Health - App Factory con soporte de modulos"""
 import os
 from pathlib import Path
 

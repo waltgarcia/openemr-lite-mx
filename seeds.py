@@ -1,4 +1,4 @@
-"""Seed data for OpenEMR Lite"""
+"""Seed data for Integral Health"""
 import json
 import sys
 

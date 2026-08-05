@@ -1,7 +1,7 @@
-# OpenEMR Lite — Instalador para Windows
+# Integral Health — Instalador para Windows
 
 Este directorio contiene la configuración para generar el **instalador de
-Windows** (`OpenEMR-Lite-Setup-2.0.0.exe`) que instala todo en automático.
+Windows** (`Integral-Health-Setup-2.0.0.exe`) que instala todo en automático.
 
 ## ¿Cómo se genera el EXE?
 
@@ -11,7 +11,7 @@ Se compila automáticamente en **GitHub Actions** con un runner de Windows:
 1. Al publicar un release (`v*`) o manualmente desde
    *Actions → Build Windows Installer → Run workflow*
 2. El runner instala Python 3.11 + dependencias
-3. `PyInstaller` compila `OpenEMRLite.exe` (onefile)
+3. `PyInstaller` compila `IntegralHealth.exe` (onefile)
 4. `Inno Setup` arma el instalador
 5. El instalador se sube como **asset del release**
 
@@ -19,7 +19,7 @@ Se compila automáticamente en **GitHub Actions** con un runner de Windows:
 
 | Paso | Qué instala |
 |---|---|
-| 1 | Copia la app (OpenEMRLite.exe + instance/) en `C:\Program Files\OpenEMR Lite` |
+| 1 | Copia la app (IntegralHealth.exe + instance/) en `C:\Program Files\Integral Health` |
 | 2 | (Opcional) Descarga e instala **GTK3-Runtime** — necesario para generar PDFs con WeasyPrint |
 | 3 | Crea accesos directos (Escritorio + Menú Inicio) |
 | 4 | Al primer arranque crea la base de datos y los datos iniciales |

@@ -45,5 +45,5 @@ def validar_receta(folio):
     html += '<p><span class="label">Emision:</span> ' + r.created_at.strftime('%d/%m/%Y') + ' | <span class="label">Valida hasta:</span> ' + str(r.valida_hasta or 'Indefinido') + '</p>'
     if items:
         html += '<table><thead><tr><th>Medicamento</th><th>Dosis</th><th>Frec</th><th>Via</th><th>Dur</th></tr></thead><tbody>' + items + '</tbody></table>'
-    html += '<div class="footer">Validado por OpenEMR Lite</div></div></body></html>'
+    html += '<div class="footer">Validado por Integral Health</div></div></body></html>'
     return html
