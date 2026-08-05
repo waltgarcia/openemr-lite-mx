@@ -280,6 +280,34 @@ class WoundEvolution(db.Model):
     resvech_tejido_label = db.Column(db.String(50))
     resvech_exudado_label = db.Column(db.String(30))
 
+    # ── NERDS / STONEES (IWII 2022) ─────────────────────────────────────────
+    # NERDS: infección superficial / biofilm. STONEES: infección profunda.
+    nerds_stonees_detalle = db.Column(db.String(300))  # CSV de signos presentes
+
+    @property
+    def nerds_count(self):
+        det = (self.nerds_stonees_detalle or '').split(',')
+        return sum(1 for s in ['nerds_no_progresion','nerds_exudado','nerds_friable','nerds_detritus','nerds_olor'] if s in det)
+
+    @property
+    def stonees_count(self):
+        det = (self.nerds_stonees_detalle or '').split(',')
+        return sum(1 for s in ['stonees_tamano','stonees_temperatura','stonees_hueso','stonees_necrosis','stonees_edema','stonees_exudado','stonees_olor'] if s in det)
+
+    @property
+    def nerds_nivel(self):
+        n = self.nerds_count
+        if n == 0: return 'Sin signos de infección superficial'
+        if n <= 2: return 'Riesgo bajo — vigilar'
+        return 'Infección superficial probable (biofilm)'
+
+    @property
+    def stonees_nivel(self):
+        s = self.stonees_count
+        if s == 0: return 'Sin signos de infección profunda'
+        if s <= 2: return 'Sospecha de infección profunda'
+        return 'Infección profunda probable'
+
     @property
     def resvech_total(self):
         return (self.resvech_dimension or 0) + (self.resvech_profundidad or 0) + \

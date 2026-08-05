@@ -532,6 +532,59 @@ def evolucion_foto_eliminar(wound_id, fid):
     flash('Foto de evolución eliminada','success')
     return _red(f'/herida/{wound_id}')
 
+# ── NERDS / STONEES (IWII 2022) — valoración de infección de la herida ────
+NERDS_LABELS = {
+    'nerds_no_progresion': 'N — No progresión (herida estancada)',
+    'nerds_exudado': 'E — Exudado aumentado o cambiante',
+    'nerds_friable': 'R — Granulación roja / friable (sangra fácil)',
+    'nerds_detritus': 'D — Detritus / tejido desvitalizado en lecho',
+    'nerds_olor': 'S — Olor',
+}
+STONEES_LABELS = {
+    'stonees_tamano': 'S — Aumento del tamaño de la herida',
+    'stonees_temperatura': 'T — Temperatura local aumentada',
+    'stonees_hueso': 'O — Sonda al hueso (probe-to-bone)',
+    'stonees_necrosis': 'N — Áreas satélite de necrosis',
+    'stonees_edema': 'E — Edema',
+    'stonees_exudado': 'E — Exudado aumentado',
+    'stonees_olor': 'S — Olor',
+}
+
+def _ns_signos(evo):
+    """Devuelve lista de signos NERDS/STONEES presentes en la evolución."""
+    return [s for s in (getattr(evo, 'nerds_stonees_detalle', '') or '').split(',') if s]
+
+def sugerencias_nerds_stonees(evo):
+    """Sugerencias clínicas según signos NERDS/STONEES presentes (IWII 2022)."""
+    signos = _ns_signos(evo)
+    sugs = []
+    n, s = evo.nerds_count, evo.stonees_count
+    if s >= 1:
+        sugs.append('Infección profunda: cultivo + antibiótico sistémico + desbridamiento. Valorar ingreso.')
+    if 'stonees_hueso' in signos:
+        sugs.append('Sonda ósea positiva: descartar osteomielitis (Rx, VSG/PCR, considerar biopsia ósea).')
+    if 'stonees_necrosis' in signos:
+        sugs.append('Necrosis satélite: desbridamiento quirúrgico prioritario.')
+    if 'stonees_temperatura' in signos or 'stonees_edema' in signos:
+        sugs.append('Signos inflamatorios locales: valorar celulitis / linfangitis.')
+    if 'stonees_tamano' in signos:
+        sugs.append('Aumento de tamaño: reevaluar plan y escalar terapia.')
+    if n >= 3:
+        sugs.append('Infección superficial / biofilm: antiséptico tópico + apósito anti-biofilm (DACC) + desbridamiento.')
+    if 'nerds_detritus' in signos:
+        sugs.append('Detritus / slough: desbridamiento (quirúrgico, cortante o enzimático).')
+    if 'nerds_friable' in signos:
+        sugs.append('Granulación friable: sospechar biofilm / sobreinfección; usar apósito no adherente.')
+    if 'nerds_exudado' in signos:
+        sugs.append('Exudado aumentado: apósito absorbente, ajustar frecuencia de curación.')
+    if 'nerds_olor' in signos:
+        sugs.append('Olor: colonización crítica / biofilm → cultivo + terapia anti-biofilm.')
+    if 'nerds_no_progresion' in signos:
+        sugs.append('Falta de progresión: buscar causa (infección, isquemia, presión, nutrición).')
+    if not sugs:
+        sugs.append('Sin signos clínicos de infección: continuar plan de curación y vigilancia.')
+    return sugs
+
 @app.route("/herida/<int:id>")
 @login_required
 def ver_herida(id):
@@ -558,6 +611,11 @@ def ver_herida(id):
             clr = '#2e7d32' if t <= 5 else '#f57f17' if t <= 10 else '#e65100' if t <= 15 else '#c62828'
             resvech_badge = f' <span style="background:{clr};color:white;padding:0.1rem 0.4rem;border-radius:4px;font-size:0.65rem;white-space:nowrap">R{e.resvech_total}</span>'
 
+        # NERDS/STONEES badge
+        ns_badge = ''
+        if e.nerds_stonees_detalle:
+            ns_badge = f' <span style="background:#1565c0;color:white;padding:0.1rem 0.4rem;border-radius:4px;font-size:0.65rem;white-space:nowrap" title="NERDS {e.nerds_count}/5 · STONEES {e.stonees_count}/7">N{e.nerds_count} S{e.stonees_count}</span>'
+
         # Convertir bullets a HTML
         import re
         desc_html = _bullets_to_html(e.descripcion, "-")
@@ -566,7 +624,7 @@ def ver_herida(id):
 
         evo += f'<tr><td>{e.fecha}</td><td>{foto_html}</td><td>{e.tamano or "-"}</td>'
         evo += f'<td>{e.exudado or "-"}</td><td>{e.color or "-"}</td>'
-        evo += f'<td>{resvech_badge} {desc_html}</td>'
+        evo += f'<td>{resvech_badge}{ns_badge} {desc_html}</td>'
         evo += f'<td style="font-size:0.7rem">{manejo_html}</td><td style="font-size:0.7rem">{plan_html}</td>'
         evo += f'<td><a href="/herida/{id}/evolucion/{e.id}/editar" class="btn btn-sm btn-outline" style="font-size:0.6rem">✏️</a></td></tr>'
 
@@ -594,6 +652,27 @@ def ver_herida(id):
         html += f'<div><small>Exudado</small><br><strong>{ult_resvech.resvech_exudado}/3</strong><br><span style="font-size:0.65rem">{ult_resvech.resvech_exudado_label or ""}</span></div>'
         html += f'<div><small>Infección</small><br><strong>{ult_resvech.resvech_infeccion}/14</strong></div>'
         html += '</div></div>'
+
+        # Última valoración NERDS/STONEES
+        ult_ns = WoundEvolution.query.filter_by(wound_id=id).filter(WoundEvolution.nerds_stonees_detalle.isnot(None)).order_by(WoundEvolution.fecha.desc()).first()
+        if ult_ns and ult_ns.nerds_stonees_detalle:
+            ncnt, scnt = ult_ns.nerds_count, ult_ns.stonees_count
+            nclr = '#2e7d32' if ncnt == 0 else '#f57f17' if ncnt <= 2 else '#e65100'
+            sclr = '#2e7d32' if scnt == 0 else '#e65100' if scnt <= 2 else '#c62828'
+            signos_html = ''
+            for k, lbl in list(NERDS_LABELS.items()) + list(STONEES_LABELS.items()):
+                if k in _ns_signos(ult_ns):
+                    signos_html += f'<span style="display:inline-block;background:#f0f4ff;border:1px solid #c5d5f0;color:#0d3b66;border-radius:10px;padding:1px 8px;font-size:0.7rem;margin:2px 2px 0 0">{lbl}</span>'
+            sugs_html = ''.join(f'<li>{s}</li>' for s in sugerencias_nerds_stonees(ult_ns))
+            html += f'''<div class="card"><h2>🦠 NERDS / STONEES — Última valoración <small style="font-weight:normal;color:#888">(IWII 2022)</small></h2>
+            <p><span style="background:{nclr};color:white;padding:0.15rem 0.5rem;border-radius:4px;font-weight:bold">NERDS {ncnt}/5</span>
+            <span style="background:{sclr};color:white;padding:0.15rem 0.5rem;border-radius:4px;font-weight:bold;margin-left:4px">STONEES {scnt}/7</span>
+            <span style="color:{nclr};margin-left:6px">{ult_ns.nerds_nivel}</span> · <span style="color:{sclr}">{ult_ns.stonees_nivel}</span></p>
+            <div style="margin:0.4rem 0">{signos_html}</div>
+            <div style="background:#fff8f0;border:1px solid #f0dcc0;border-radius:6px;padding:8px 10px;font-size:0.8rem">
+            <strong style="color:#0d3b66">Sugerencias clínicas:</strong><ul style="margin:4px 0 0 18px;padding:0">{sugs_html}</ul></div>
+            <div style="font-size:0.65rem;color:#888;margin-top:4px">Fecha: {ult_ns.fecha} — NERDS: infección superficial/biofilm · STONEES: infección profunda (IWII)</div>
+            </div>'''
 
         # Gráfica de tendencia RESVECH
         evoluciones_resvech = WoundEvolution.query.filter_by(wound_id=id).filter(WoundEvolution.resvech_dimension.isnot(None)).order_by(WoundEvolution.fecha).all()
@@ -669,7 +748,8 @@ def nueva_evolucion(id):
             resvech_bordes_label=request.form.get('resvech_bordes_label'),
             resvech_tejido_label=request.form.get('resvech_tejido_label'),
             resvech_exudado_label=request.form.get('resvech_exudado_label'),
-            resvech_infeccion_detalle=request.form.get('resvech_infeccion_detalle'))
+            resvech_infeccion_detalle=request.form.get('resvech_infeccion_detalle'),
+            nerds_stonees_detalle=request.form.get('nerds_stonees_detalle'))
         if e.tamano: w.tamano = e.tamano
         if e.exudado: w.exudado = e.exudado
         if e.color: w.color = e.color
@@ -748,6 +828,38 @@ def nueva_evolucion(id):
   &mdash; <span id="resvech_preview_nivel" style="color:#2e7d32">Cerca de la cicatrizacion</span>
 </div>
 
+<h3 style="margin-top:1rem;color:#D6007A">🦠 NERDS / STONEES <small style="color:#888;font-weight:normal">(IWII — sospecha de infección)</small></h3>
+<div class="grid-2">
+<div><label>NERDS — Infección superficial / biofilm</label>
+<div style="font-size:0.7rem;color:#888;margin-bottom:4px">Marcar signos presentes (max 5)</div>
+<div style="border:1px solid #ddd;border-radius:6px;padding:6px">
+<label style="display:block;font-size:0.75rem;margin:1px 0"><input type="checkbox" name="ns_nerds_no_progresion" value="1" onchange="calcNS()"> <b>N</b> — No progresión (herida estancada, no cicatriza)</label>
+<label style="display:block;font-size:0.75rem;margin:1px 0"><input type="checkbox" name="ns_nerds_exudado" value="1" onchange="calcNS()"> <b>E</b> — Exudado aumentado o cambiante</label>
+<label style="display:block;font-size:0.75rem;margin:1px 0"><input type="checkbox" name="ns_nerds_friable" value="1" onchange="calcNS()"> <b>R</b> — Granulación roja / friable (sangra fácil)</label>
+<label style="display:block;font-size:0.75rem;margin:1px 0"><input type="checkbox" name="ns_nerds_detritus" value="1" onchange="calcNS()"> <b>D</b> — Detritus / tejido desvitalizado en el lecho</label>
+<label style="display:block;font-size:0.75rem;margin:1px 0"><input type="checkbox" name="ns_nerds_olor" value="1" onchange="calcNS()"> <b>S</b> — Olor</label>
+</div></div>
+<div><label>STONEES — Infección profunda</label>
+<div style="font-size:0.7rem;color:#888;margin-bottom:4px">Marcar signos presentes (max 7)</div>
+<div style="border:1px solid #ddd;border-radius:6px;padding:6px">
+<label style="display:block;font-size:0.75rem;margin:1px 0"><input type="checkbox" name="ns_stonees_tamano" value="1" onchange="calcNS()"> <b>S</b> — Aumento del tamaño de la herida</label>
+<label style="display:block;font-size:0.75rem;margin:1px 0"><input type="checkbox" name="ns_stonees_temperatura" value="1" onchange="calcNS()"> <b>T</b> — Temperatura local aumentada</label>
+<label style="display:block;font-size:0.75rem;margin:1px 0"><input type="checkbox" name="ns_stonees_hueso" value="1" onchange="calcNS()"> <b>O</b> — Sonda al hueso (probe-to-bone)</label>
+<label style="display:block;font-size:0.75rem;margin:1px 0"><input type="checkbox" name="ns_stonees_necrosis" value="1" onchange="calcNS()"> <b>N</b> — Áreas satélite de necrosis</label>
+<label style="display:block;font-size:0.75rem;margin:1px 0"><input type="checkbox" name="ns_stonees_edema" value="1" onchange="calcNS()"> <b>E</b> — Edema</label>
+<label style="display:block;font-size:0.75rem;margin:1px 0"><input type="checkbox" name="ns_stonees_exudado" value="1" onchange="calcNS()"> <b>E</b> — Exudado aumentado</label>
+<label style="display:block;font-size:0.75rem;margin:1px 0"><input type="checkbox" name="ns_stonees_olor" value="1" onchange="calcNS()"> <b>S</b> — Olor</label>
+</div></div>
+</div>
+<input type="hidden" name="nerds_stonees_detalle" id="nerds_stonees_detalle" value="">
+<div style="margin-top:0.5rem;padding:8px;background:#f5f5f5;border-radius:6px;text-align:center">
+  <strong>NERDS: <span id="ns_preview_nerds" style="font-size:1.2rem;color:#e65100">0</span>/5</strong>
+  — <span id="ns_preview_nerds_nivel" style="color:#2e7d32">Sin signos de infección superficial</span>
+  &nbsp;|&nbsp;
+  <strong>STONEES: <span id="ns_preview_stonees" style="font-size:1.2rem;color:#c62828">0</span>/7</strong>
+  — <span id="ns_preview_stonees_nivel" style="color:#2e7d32">Sin signos de infección profunda</span>
+</div>
+
 <div><label>📷 Fotos antes de la curación</label><input type="file" name="foto_antes" accept="image/*" multiple></div>
 <div><label>📷 Fotos después de la curación</label><input type="file" name="foto_despues" accept="image/*" multiple></div>
 <div><label>📷 Más fotos</label><input type="file" name="fotos" accept="image/*" multiple><br><small style="color:#888">Puedes seleccionar varias fotos adicionales</small></div>
@@ -784,10 +896,32 @@ function calcResvech() {
     document.getElementById("resvech_preview_nivel").textContent = nivel;
     document.getElementById("resvech_preview_nivel").style.color = color;
 }
+function calcNS() {
+    var n = 0, s = 0, detalle = [];
+    document.querySelectorAll("[name^=ns_]:checked").forEach(function(cb) {
+        detalle.push(cb.name.replace("ns_",""));
+        if (cb.name.indexOf("nerds_") > 0) n++; else s++;
+    });
+    document.getElementById("nerds_stonees_detalle").value = detalle.join(",");
+    document.getElementById("ns_preview_nerds").textContent = n;
+    document.getElementById("ns_preview_stonees").textContent = s;
+    var nn = "", nc = "", sn = "", sc = "";
+    if (n === 0) { nn = "Sin signos de infección superficial"; nc = "#2e7d32"; }
+    else if (n <= 2) { nn = "Riesgo bajo — vigilar"; nc = "#f57f17"; }
+    else { nn = "Infección superficial probable (biofilm)"; nc = "#e65100"; }
+    if (s === 0) { sn = "Sin signos de infección profunda"; sc = "#2e7d32"; }
+    else if (s <= 2) { sn = "Sospecha de infección profunda"; sc = "#e65100"; }
+    else { sn = "Infección profunda probable"; sc = "#c62828"; }
+    document.getElementById("ns_preview_nerds_nivel").textContent = nn;
+    document.getElementById("ns_preview_nerds_nivel").style.color = nc;
+    document.getElementById("ns_preview_stonees_nivel").textContent = sn;
+    document.getElementById("ns_preview_stonees_nivel").style.color = sc;
+}
 document.querySelectorAll("[name^=resvech_dimension],[name^=resvech_profundidad],[name^=resvech_bordes],[name^=resvech_tejido],[name^=resvech_exudado]").forEach(function(el) {
     if (el.tagName === "SELECT") el.addEventListener("change", calcResvech);
 });
 calcResvech();
+calcNS();
 </script>'''
     return render(html)
 @app.route("/herida/<int:wound_id>/evolucion/<int:evol_id>/editar", methods=["GET","POST"])
@@ -848,6 +982,7 @@ def editar_evolucion(wound_id, evol_id):
         e.resvech_tejido_label = request.form.get('resvech_tejido_label')
         e.resvech_exudado_label = request.form.get('resvech_exudado_label')
         e.resvech_infeccion_detalle = request.form.get('resvech_infeccion_detalle')
+        e.nerds_stonees_detalle = request.form.get('nerds_stonees_detalle')
         # Actualizar datos de la herida
         if e.tamano: w.tamano = e.tamano
         if e.exudado: w.exudado = e.exudado
@@ -874,6 +1009,12 @@ def editar_evolucion(wound_id, evol_id):
         checked = ' checked' if k in detalle_actual else ''
         inf_chk += f'<label style="display:block;font-size:0.75rem;margin:1px 0"><input type="checkbox" name="resvech_inf_{k}" value="1"{checked} onchange="calcResvech()"> {lbl}</label>'
         if i == 6: inf_chk += '<hr style="margin:4px 0">'
+
+    ns_detalle_actual = (e.nerds_stonees_detalle or '').split(',')
+    ns_nerds_chk = ''.join(f'<label style="display:block;font-size:0.75rem;margin:1px 0"><input type="checkbox" name="ns_{k}" value="1"{(" checked" if k in ns_detalle_actual else "")} onchange="calcNS()"> {lbl}</label>' for k, lbl in NERDS_LABELS.items())
+    ns_stonees_chk = ''.join(f'<label style="display:block;font-size:0.75rem;margin:1px 0"><input type="checkbox" name="ns_{k}" value="1"{(" checked" if k in ns_detalle_actual else "")} onchange="calcNS()"> {lbl}</label>' for k, lbl in STONEES_LABELS.items())
+    _nc = '#2e7d32' if e.nerds_count == 0 else ('#f57f17' if e.nerds_count <= 2 else '#e65100')
+    _sc = '#2e7d32' if e.stonees_count == 0 else ('#e65100' if e.stonees_count <= 2 else '#c62828')
 
     dim_s = sel('resvech_dimension', e.resvech_dimension, opts_dim)
     prof_s = sel('resvech_profundidad', e.resvech_profundidad, opts_prof)
@@ -906,6 +1047,19 @@ def editar_evolucion(wound_id, evol_id):
 <div style="margin-top:0.5rem;padding:8px;background:#f5f5f5;border-radius:6px;text-align:center">
   <strong>Puntaje RESVECH: <span id="resvech_preview_total" style="font-size:1.3rem;color:#D6007A">'''+str(e.resvech_total)+'''</span>/34</strong>
   — <span id="resvech_preview_nivel" style="color:'''+('#2e7d32' if e.resvech_total<=5 else '#f57f17' if e.resvech_total<=10 else '#e65100' if e.resvech_total<=15 else '#c62828')+'''">'''+str(e.resvech_nivel)+'''</span>
+</div>
+<h3 style="margin-top:1rem;color:#D6007A">🦠 NERDS / STONEES <small style="color:#888;font-weight:normal">(IWII — sospecha de infección)</small></h3>
+<div class="grid-2">
+<div><label>NERDS — Infección superficial / biofilm</label><div style="font-size:0.7rem;color:#888;margin-bottom:4px">Marcar signos presentes (max 5)</div><div style="border:1px solid #ddd;border-radius:6px;padding:6px">'''+ns_nerds_chk+'''</div></div>
+<div><label>STONEES — Infección profunda</label><div style="font-size:0.7rem;color:#888;margin-bottom:4px">Marcar signos presentes (max 7)</div><div style="border:1px solid #ddd;border-radius:6px;padding:6px">'''+ns_stonees_chk+'''</div></div>
+</div>
+<input type="hidden" name="nerds_stonees_detalle" id="nerds_stonees_detalle" value="'''+str(e.nerds_stonees_detalle or '')+'''">
+<div style="margin-top:0.5rem;padding:8px;background:#f5f5f5;border-radius:6px;text-align:center">
+  <strong>NERDS: <span id="ns_preview_nerds" style="font-size:1.2rem;color:#e65100">'''+str(e.nerds_count)+'''</span>/5</strong>
+  — <span id="ns_preview_nerds_nivel" style="color:'''+_nc+'''">'''+str(e.nerds_nivel)+'''</span>
+  &nbsp;|&nbsp;
+  <strong>STONEES: <span id="ns_preview_stonees" style="font-size:1.2rem;color:#c62828">'''+str(e.stonees_count)+'''</span>/7</strong>
+  — <span id="ns_preview_stonees_nivel" style="color:'''+_sc+'''">'''+str(e.stonees_nivel)+'''</span>
 </div>
 <div><label>📷 Foto (dejar vacio para mantener actual)</label><input type="file" name="foto" accept="image/*"></div>
 <div><label>Agregar mas fotos</label><input type="file" name="fotos" accept="image/*" multiple><br><small style="color:#888">Selecciona varias fotos para agregar</small></div>'''+(
@@ -964,7 +1118,29 @@ function calcResvech() {
     document.getElementById("resvech_preview_nivel").textContent = nivel;
     document.getElementById("resvech_preview_nivel").style.color = color;
 }
+function calcNS() {
+    var n = 0, s = 0, detalle = [];
+    document.querySelectorAll("[name^=ns_]:checked").forEach(function(cb) {
+        detalle.push(cb.name.replace("ns_",""));
+        if (cb.name.indexOf("nerds_") > 0) n++; else s++;
+    });
+    document.getElementById("nerds_stonees_detalle").value = detalle.join(",");
+    document.getElementById("ns_preview_nerds").textContent = n;
+    document.getElementById("ns_preview_stonees").textContent = s;
+    var nn = "", nc = "", sn = "", sc = "";
+    if (n === 0) { nn = "Sin signos de infección superficial"; nc = "#2e7d32"; }
+    else if (n <= 2) { nn = "Riesgo bajo — vigilar"; nc = "#f57f17"; }
+    else { nn = "Infección superficial probable (biofilm)"; nc = "#e65100"; }
+    if (s === 0) { sn = "Sin signos de infección profunda"; sc = "#2e7d32"; }
+    else if (s <= 2) { sn = "Sospecha de infección profunda"; sc = "#e65100"; }
+    else { sn = "Infección profunda probable"; sc = "#c62828"; }
+    document.getElementById("ns_preview_nerds_nivel").textContent = nn;
+    document.getElementById("ns_preview_nerds_nivel").style.color = nc;
+    document.getElementById("ns_preview_stonees_nivel").textContent = sn;
+    document.getElementById("ns_preview_stonees_nivel").style.color = sc;
+}
 calcResvech();
+calcNS();
 </script>'''
     return render(html)
 
@@ -2524,6 +2700,27 @@ def reporte_diario(id):
               <div><span class="label">Infección:</span> {evo.resvech_infeccion}/14</div>
             </div>'''
 
+        # NERDS/STONEES (IWII) por herida
+        ns_html = ''
+        if evo and evo.nerds_stonees_detalle:
+            ncnt, scnt = evo.nerds_count, evo.stonees_count
+            nclr = '#2e7d32' if ncnt == 0 else '#f57f17' if ncnt <= 2 else '#e65100'
+            sclr = '#2e7d32' if scnt == 0 else '#e65100' if scnt <= 2 else '#c62828'
+            signos_html = ''
+            for k, lbl in list(NERDS_LABELS.items()) + list(STONEES_LABELS.items()):
+                if k in _ns_signos(evo):
+                    signos_html += f'<span style="display:inline-block;background:#f0f4ff;border:1px solid #c5d5f0;color:#0d3b66;border-radius:10px;padding:0 6px;font-size:7.5pt;margin:1px 2px 0 0">{lbl}</span>'
+            sugs = ' · '.join(sugerencias_nerds_stonees(evo))
+            ns_html = f'''
+            <div style="margin:4px 0;padding:6px 8px;border:1px solid #ddd;border-radius:4px;background:#fafafa">
+              <strong style="color:#1565c0;font-size:8.5pt">NERDS/STONEES (IWII):</strong>
+              <span style="background:{nclr};color:white;padding:1px 6px;border-radius:3px;font-size:8pt">NERDS {ncnt}/5</span>
+              <span style="background:{sclr};color:white;padding:1px 6px;border-radius:3px;font-size:8pt">STONEES {scnt}/7</span>
+              <div style="font-size:8.5pt;margin-top:2px;color:#333">{evo.nerds_nivel} · {evo.stonees_nivel}</div>
+              <div style="margin-top:2px">{signos_html}</div>
+              <div style="font-size:8pt;color:#555;margin-top:2px"><strong>Sugerencias:</strong> {sugs}</div>
+            </div>'''
+
         estado = '<span style="color:#2e7d32">Activa</span>' if w.activa else '<span style="color:#999">Inactiva</span>'
         fecha_evo = f' ({evo.fecha})' if evo else ''
         desc = _bullets_to_html(evo.descripcion, 'Sin registro de evolucion hoy') if evo else 'Sin evolucion'
@@ -2539,6 +2736,7 @@ def reporte_diario(id):
         secciones += f'''
   <div class="r-meta"><strong>Estado:</strong> {estado} — <strong>Tamaño:</strong> {tamano}</div>
   {r_detail if r_badge else '<p style="color:#888;font-size:9pt">Sin evaluación RESVECH</p>'}
+  {ns_html}
   <div class="r-evo">{"<strong>Evolucion" + fecha_evo + ":</strong> " + desc if not 'ul' in desc else "<strong>Evolucion" + fecha_evo + ":</strong>" + desc}</div>
   <div class="r-evo" style="margin-top:2px"><strong>Manejo:</strong> {manejo_html}</div>
   <div class="r-evo"><strong>Plan:</strong> {plan_html}</div>
@@ -2675,6 +2873,27 @@ def reporte_diario_pdf(id):
                 </div>
             </div>'''
 
+        # NERDS/STONEES (IWII) — caja en PDF
+        ns_pdf_html = ''
+        if evo and evo.nerds_stonees_detalle:
+            ncnt, scnt = evo.nerds_count, evo.stonees_count
+            nclr = '#2e7d32' if ncnt == 0 else '#f57f17' if ncnt <= 2 else '#e65100'
+            sclr = '#2e7d32' if scnt == 0 else '#e65100' if scnt <= 2 else '#c62828'
+            signos_pdf = ''
+            for k, lbl in list(NERDS_LABELS.items()) + list(STONEES_LABELS.items()):
+                if k in _ns_signos(evo):
+                    signos_pdf += f'<span class="ns-signos">{lbl}</span>'
+            sugs_pdf = ' · '.join(sugerencias_nerds_stonees(evo))
+            ns_pdf_html = f'''
+            <div class="ns-box">
+                <strong style="color:#1565c0">NERDS/STONEES (IWII):</strong>
+                <span class="ns-badge" style="background:{nclr}">NERDS {ncnt}/5</span>
+                <span class="ns-badge" style="background:{sclr}">STONEES {scnt}/7</span>
+                <div style="margin-top:3px">{evo.nerds_nivel} · {evo.stonees_nivel}</div>
+                <div style="margin-top:2px">{signos_pdf}</div>
+                <div style="color:#555;margin-top:3px"><strong>Sugerencias:</strong> {sugs_pdf}</div>
+            </div>'''
+
         desc_html = _bullets_to_html(evo.descripcion, 'Sin registro de evolucion') if evo else 'Sin evolucion'
         manejo_pdf = _bullets_to_html(evo.manejo, 'Sin registro') if evo else ''
         plan_pdf = _bullets_to_html(evo.plan, 'Sin registro') if evo else ''
@@ -2697,6 +2916,7 @@ def reporte_diario_pdf(id):
                     <div class="wound-meta"><strong>Tamaño:</strong> {tamano}</div>'''
         paginas_html += f'''
                     {resvech_html}
+                    {ns_pdf_html}
                     <div class="evo-section">
                         <div class="evo-label">Evolucion{" (" + str(evo.fecha) + ")" if evo else ""}:</div>
                         <div class="evo-text">{desc_html}</div>
@@ -2793,6 +3013,9 @@ def reporte_diario_pdf(id):
     .wound-status.inactive {{ background:#f5f5f5; color:#999; }}
     .wound-meta {{ font-size:8.5pt; color:#555; margin-bottom:8px; }}
     .resvech-box {{ background:#f8faff; border:1px solid #d0e0f0; border-radius:4px; padding:8px 12px; margin-bottom:10px; }}
+    .ns-box {{ background:#fafafa; border:1px solid #ddd; border-radius:4px; padding:6px 10px; margin-bottom:8px; font-size:8pt; }}
+    .ns-badge {{ color:white; padding:1px 6px; border-radius:3px; font-size:7.5pt; font-weight:bold; }}
+    .ns-signos {{ display:inline-block; background:#f0f4ff; border:1px solid #c5d5f0; color:#0d3b66; border-radius:8px; padding:0 6px; font-size:7.5pt; margin:1px 2px 0 0; }}
     .resvech-header {{ display:flex; justify-content:space-between; align-items:center; margin-bottom:4px; }}
     .resvech-title {{ font-size:8.5pt; font-weight:bold; color:#0d3b66; }}
     .resvech-badge {{ font-size:7.5pt; font-weight:bold; color:white; padding:1px 6px; border-radius:3px; }}
