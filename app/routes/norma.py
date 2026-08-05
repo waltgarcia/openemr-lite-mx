@@ -43,7 +43,7 @@ def norma_resumen():
     content = '<div class="header-bar"><h1>NOM-004-SSA3-2012</h1><div class="sub">Del expediente clínico — ' + str(total_reqs) + ' requisitos en total</div></div>'
     content += _norma_nav('resumen')
     content += cards
-    return render_content(content, 'NOM-004 - Integral Health')
+    return render_content(content, 'NOM-004 - IntegraHealth')
 
 
 @norma_bp.route("/norma/<type_code>")

@@ -1,4 +1,4 @@
-"""Utility functions for Integral Health"""
+"""Utility functions for IntegraHealth"""
 import os
 import secrets
 from flask import render_template, session, request, flash, redirect, url_for, current_app
@@ -6,7 +6,7 @@ from flask_login import current_user
 from datetime import datetime
 
 
-def render_content(content_block, title="Integral Health"):
+def render_content(content_block, title="IntegraHealth"):
     """Render a content block wrapped in the base template.
 
     Allows inline HTML routes to work without having to create a template

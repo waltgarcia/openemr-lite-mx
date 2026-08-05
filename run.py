@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Integral Health - Entry Point"""
+"""IntegraHealth - Entry Point"""
 import os
 import sys
 
@@ -17,6 +17,6 @@ from app import create_app
 app = create_app('development')
 
 if __name__ == '__main__':
-    print("Integral Health v2.0")
+    print("IntegraHealth v2.0")
     print("http://localhost:5051")
     app.run(host='0.0.0.0', port=5051, debug=True)

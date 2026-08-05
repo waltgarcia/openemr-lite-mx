@@ -1,5 +1,5 @@
 {
-    "_comment": "Configuracion de modulos de Integral Health",
+    "_comment": "Configuracion de modulos de IntegraHealth",
     "_schema_version": 1,
     "modules": {
         "core": {

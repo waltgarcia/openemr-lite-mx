@@ -325,7 +325,7 @@ def paciente_pdf(id):
         doc += '<h2>Notas Clinicas</h2><table><thead><tr><th>Fecha</th><th>Tipo</th><th>Contenido</th></tr></thead><tbody>' + notas + '</tbody></table>'
     if wounds:
         doc += '<h2>Heridas</h2><table><thead><tr><th>Tipo</th><th>Localizacion</th><th>Tamano</th><th>Infectada</th></tr></thead><tbody>' + wounds + '</tbody></table>'
-    doc += '<div class="footer" style="position:fixed;bottom:0;text-align:center;font-size:7pt;color:#999">Integral Health - ' + datetime.now().strftime('%d/%m/%Y %H:%M') + '</div>'
+    doc += '<div class="footer" style="position:fixed;bottom:0;text-align:center;font-size:7pt;color:#999">IntegraHealth - ' + datetime.now().strftime('%d/%m/%Y %H:%M') + '</div>'
     doc += '</body></html>'
 
     fn = 'paciente_' + str(p.id) + '_' + datetime.now().strftime('%Y%m%d') + '.pdf'

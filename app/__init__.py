@@ -1,4 +1,4 @@
-"""Integral Health - App Factory con soporte de modulos"""
+"""IntegraHealth - App Factory con soporte de modulos"""
 import os
 from pathlib import Path
 

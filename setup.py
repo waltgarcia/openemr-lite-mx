@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-Setup de Integral Health — Instalacion configurable de modulos.
+Setup de IntegraHealth — Instalacion configurable de modulos.
 
 Uso:
     python setup.py                    # Menu interactivo
@@ -61,7 +61,7 @@ def menu_interactivo(cfg):
     while True:
         os.system('clear' if os.name == 'posix' else 'cls')
         print(f"{MAGENTA}{NEGRITA}╔══════════════════════════════════════╗{RESET}")
-        print(f"{MAGENTA}{NEGRITA}║   Integral Health — Instalador         ║{RESET}")
+        print(f"{MAGENTA}{NEGRITA}║   IntegraHealth — Instalador         ║{RESET}")
         print(f"{MAGENTA}{NEGRITA}╚══════════════════════════════════════╝{RESET}\n")
 
         opciones = []
@@ -122,7 +122,7 @@ def menu_interactivo(cfg):
 
 
 def main():
-    parser = argparse.ArgumentParser(description='Integral Health — Instalador de modulos')
+    parser = argparse.ArgumentParser(description='IntegraHealth — Instalador de modulos')
     parser.add_argument('--list', action='store_true', help='Listar modulos disponibles')
     parser.add_argument('--status', action='store_true', help='Ver estado actual')
     parser.add_argument('--enable', metavar='MODULO', help='Habilitar un modulo')
@@ -174,7 +174,7 @@ def main():
         print(f"\n{VERDE}{NEGRITA}Configuracion lista.{RESET}")
         activos = [n for n, m in cfg['modules'].items() if m['enabled']]
         print(f"Modulos a instalar: {', '.join(activos)}")
-        print(f"\nEjecuta 'python run.py' para iniciar Integral Health con esta configuracion.\n")
+        print(f"\nEjecuta 'python run.py' para iniciar IntegraHealth con esta configuracion.\n")
 
 
 if __name__ == '__main__':

@@ -1,4 +1,4 @@
-"""Configuración de Integral Health"""
+"""Configuración de IntegraHealth"""
 import os
 from pathlib import Path
 

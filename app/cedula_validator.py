@@ -67,7 +67,7 @@ def _query_solr(params: dict) -> Optional[dict]:
             SOLR_BASE_URL,
             params=params,
             timeout=SOLR_TIMEOUT,
-            headers={"User-Agent": "Integral-Health/2.0"},
+            headers={"User-Agent": "IntegraHealth/2.0"},
         )
         resp.raise_for_status()
         return resp.json()

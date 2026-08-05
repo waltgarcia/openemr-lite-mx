@@ -1,4 +1,4 @@
-"""Seed data for Integral Health"""
+"""Seed data for IntegraHealth"""
 import json
 import sys
 

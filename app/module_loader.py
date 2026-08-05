@@ -1,5 +1,5 @@
 """
-Module loader for Integral Health.
+Module loader for IntegraHealth.
 Carga condicional de modulos segun modules_config.json.
 Cada modulo puede tener: blueprints, modelos, seed data.
 """

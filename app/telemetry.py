@@ -1,5 +1,5 @@
 """
-Telemetria anonima de uso para Integral Health.
+Telemetria anonima de uso para IntegraHealth.
 
 Recolecta estadisticas agregadas y anonimas para entender como se usa el
 sistema y priorizar mejoras. Totalmente opt-in, desactivado por defecto.
@@ -171,7 +171,7 @@ def collect_and_send(app) -> dict:
                 ANALYTICS_ENDPOINT,
                 json=payload,
                 timeout=10,
-                headers={"User-Agent": "Integral-Health/2.0", "Content-Type": "application/json"},
+                headers={"User-Agent": "IntegraHealth/2.0", "Content-Type": "application/json"},
             )
             sent = resp.ok
         except requests.exceptions.RequestException:

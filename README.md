@@ -1,12 +1,12 @@
-# Integral Health
+# IntegraHealth
 
 Sistema de Expediente Clínico Electrónico ligero, diseñado para consultorios médicos en México.
 Basado en OpenEMR pero más fácil de instalar y configurar.
 
 Desarrollado por un médico mexicano que buscaba un sistema off-line fácil de utilizar y compatible con lo dictado por la NOM004.
-## Por qué Integral Health y no OpenEMR
+## Por qué IntegraHealth y no OpenEMR
 
-| Aspecto | OpenEMR | Integral Health |
+| Aspecto | OpenEMR | IntegraHealth |
 |---------|---------|-----------------|
 | Instalacion | Docker + MySQL + configuracion extensa | Python + pip, listo en minutos |
 | Base de datos | MySQL/MariaDB | SQLite (portable, sin servidor) |
@@ -84,8 +84,8 @@ python setup.py --status          # Ver estado actual
 ## Instalacion rapida
 
 ```bash
-git clone https://github.com/waltgarcia/integral-health.git
-cd integral-health
+git clone https://github.com/waltgarcia/integrahealth.git
+cd integrahealth
 python3 -m venv venv
 source venv/bin/activate
 pip install -r requirements.txt

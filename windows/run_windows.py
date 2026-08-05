@@ -60,7 +60,7 @@ if __name__ == "__main__":
 
     # Aviso en consola
     print("=" * 50)
-    print("  Integral Health — Servidor local")
+    print("  IntegraHealth — Servidor local")
     print(f"  Abriendo: {URL}")
     print("  Presiona Ctrl+C para detener.")
     print("=" * 50)

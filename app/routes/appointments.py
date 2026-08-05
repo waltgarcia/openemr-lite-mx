@@ -211,7 +211,7 @@ def cita_ics(id):
     desc = 'Paciente: ' + str(p.nombre) + ' ' + str(p.apellidos or '') + ' | Tel: ' + str(p.telefono or '-') + '\n' + str(c.notas or '')
     loc = str(c.lugar or '')
     summary = str(c.tipo or 'Cita') + ' - ' + str(p.nombre) + ' ' + str(p.apellidos or '')
-    ics = ('BEGIN:VCALENDAR\r\nVERSION:2.0\r\nPRODID:-//Integral Health//ES\r\n'
+    ics = ('BEGIN:VCALENDAR\r\nVERSION:2.0\r\nPRODID:-//IntegraHealth//ES\r\n'
            'CALSCALE:GREGORIAN\r\nMETHOD:PUBLISH\r\nBEGIN:VEVENT\r\n'
            'UID:' + uid + '\r\nDTSTART:' + dtstart + '\r\nDTEND:' + dtend + '\r\n'
            'SUMMARY:' + summary + '\r\nDESCRIPTION:' + desc + '\r\nLOCATION:' + loc + '\r\n'
@@ -225,7 +225,7 @@ def cita_ics(id):
 @login_required
 def citas_ics():
     citas = Appointment.query.filter(Appointment.fecha >= datetime.now(), Appointment.completed == False).order_by(Appointment.fecha).all()
-    lines = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//Integral Health//ES', 'CALSCALE:GREGORIAN', 'METHOD:PUBLISH']
+    lines = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//IntegraHealth//ES', 'CALSCALE:GREGORIAN', 'METHOD:PUBLISH']
     for c in citas:
         p = c.patient
         uid = 'cita-' + str(c.id) + '@openemrlite'

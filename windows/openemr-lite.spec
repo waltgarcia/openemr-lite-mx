@@ -1,5 +1,5 @@
 # -*- mode: python ; coding: utf-8 -*-
-"""PyInstaller spec para Integral Health (Windows).
+"""PyInstaller spec para IntegraHealth (Windows).
 Uso: pyinstaller --clean --noconfirm windows/openemr-lite.spec
 """
 import os
@@ -78,7 +78,7 @@ exe = EXE(
     a.zipfiles,
     a.datas,
     [],
-    name="IntegralHealth",
+    name="IntegraHealth",
     debug=False,
     bootloader_ignore_signals=False,
     strip=False,
